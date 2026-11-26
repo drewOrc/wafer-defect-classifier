@@ -534,7 +534,7 @@ wheels = [
 ]
 
 [[package]]
-name = "wm811k-defect"
+name = "wafer-defect-classifier"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

@@ -1,5 +1,5 @@
 [project]
-name = "wm811k-defect"
+name = "wafer-defect-classifier"
 version = "0.1.0"
 description = "Wafer map defect pattern classification and SPC on WM-811K."
 readme = "README.md"

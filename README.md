@@ -1,4 +1,4 @@
-# wm811k-defect
+# wafer-defect-classifier
 
 Wafer map defect pattern classification and SPC on WM-811K, from a process
 engineer's angle: the pattern on a wafer bin map is the first clue to

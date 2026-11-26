@@ -1,0 +1,25 @@
+# Data never goes in git (docs/PLAN.md section 2): the pickle, the zip, converted arrays.
+data/
+*.pkl
+*.zip
+*.npz
+
+# Model weights
+*.pt
+*.safetensors
+
+# Secrets
+.env
+kaggle.json
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,16 @@
+# Baseline CNN (docs/PLAN.md section 3). Paths are relative to the repo root.
+pickle_path: data/LSWMD.pkl
+# SHA-256 of LSWMD.pkl. Empty until the first `make prepare` records it in
+# results/data_summary.json; then copy it here so later runs refuse a different file.
+pickle_sha256: ""
+arrays_path: data/wm811k_64.npz
+results_dir: results
+image_size: 64
+val_fraction: 0.1
+epochs: 10
+batch_size: 256
+learning_rate: 0.001
+# Fixed so CPU float reductions run in the same order on every rerun (AC5).
+threads: 8
+# "none" or "inv_sqrt" (docs/PLAN.md section 3, imbalance)
+class_weighting: inv_sqrt

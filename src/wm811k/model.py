@@ -1,0 +1,32 @@
+from __future__ import annotations
+
+import torch
+from torch import nn
+
+from wm811k import CLASSES
+
+
+def _block(c_in: int, c_out: int) -> nn.Sequential:
+    return nn.Sequential(
+        nn.Conv2d(c_in, c_out, 3, padding=1),
+        nn.BatchNorm2d(c_out),
+        nn.ReLU(),
+        nn.MaxPool2d(2),
+    )
+
+
+class WaferCNN(nn.Module):
+    """Three conv blocks and global average pooling; about 25k parameters."""
+
+    def __init__(self, n_classes: int = len(CLASSES)) -> None:
+        super().__init__()
+        self.features = nn.Sequential(_block(1, 16), _block(16, 32), _block(32, 64))
+        self.head = nn.Linear(64, n_classes)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.head(self.features(x).mean(dim=(2, 3)))
+
+
+def to_tensor(maps) -> torch.Tensor:
+    """uint8 maps in {0, 1, 2} of shape (N, H, W) to float (N, 1, H, W) in [0, 1]."""
+    return torch.as_tensor(maps, dtype=torch.float32).unsqueeze(1) / 2.0

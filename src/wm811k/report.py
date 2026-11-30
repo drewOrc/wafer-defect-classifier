@@ -22,6 +22,41 @@ def _ms(values: list[float]) -> str:
     return f"{mean(values):.3f} ± {stdev(values):.3f}" if len(values) > 1 else f"{values[0]:.3f}"
 
 
+def shift_lines(sh: dict) -> list[str]:
+    runs = sh["per_seed"]
+    label = "plain loss" if sh["weighting"] == "none" else "class-weighted loss"
+
+    def col(key: str, group: str | None = None) -> str:
+        return _ms([(r[group] if group else r)[key] for r in runs])
+
+    out = [
+        "",
+        f"Checks on the validation-to-test drop (WaferCNN, {label}):",
+        "",
+        "| Scored on | Macro-F1 (9) |",
+        "|---|---|",
+        f"| Validation | {col('validation_macro_f1_9')} |",
+        f"| Test | {col('test_macro_f1_9')} |",
+        f"| Test, rescored as if it had Training's class mix | "
+        f"{col('test_macro_f1_9_training_class_mix')} |",
+        "",
+        f"Test split by whether the wafer's product ({sh['product_proxy']}) occurs in Training:",
+        "",
+        "| Test wafers | Wafers | Macro-F1 (classes present) | 'none' flagged as defect "
+        "| Defects given the right class |",
+        "|---|---|---|---|---|",
+    ]
+    for name, group in (
+        ("product seen in Training", "test_seen_product"),
+        ("product not in Training", "test_unseen_product"),
+    ):
+        out.append(
+            f"| {name} | {runs[0][group]['wafers']:,} | {col('macro_f1_present_classes', group)} "
+            f"| {col('none_false_alarm', group)} | {col('defect_recall', group)} |"
+        )
+    return out
+
+
 def build(results: Path) -> str:
     cnn = _load(list((results / "runs").glob("cnn_*_seed*.json")))
     base = _load(list((results / "runs").glob("baselines_seed*.json")))
@@ -77,6 +112,9 @@ def build(results: Path) -> str:
             f"| {c} | {rs[0]['test']['per_class'][c]['support']:,} "
             f"| {_ms([r['test']['per_class'][c]['f1'] for r in rs])} |"
         )
+    shift_path = results / "shift.json"
+    if shift_path.exists():
+        lines += shift_lines(json.loads(shift_path.read_text(encoding="utf-8")))
     spc_path = results / "spc.json"
     if spc_path.exists():
         s = json.loads(spc_path.read_text(encoding="utf-8"))

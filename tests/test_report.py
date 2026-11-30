@@ -74,3 +74,33 @@ def test_committed_readme_matches_committed_results(monkeypatch):
         ],
     )
     assert main() == 0
+
+
+def test_shift_section_reports_both_product_groups(tmp_path):
+    _write_runs(tmp_path)
+    g = {
+        "wafers": 5,
+        "macro_f1_present_classes": 0.5,
+        "none_false_alarm": 0.1,
+        "defect_recall": 0.4,
+    }
+    seed_row = {
+        "validation_macro_f1_9": 0.7,
+        "test_macro_f1_9": 0.4,
+        "test_macro_f1_9_training_class_mix": 0.5,
+        "test_seen_product": g,
+        "test_unseen_product": {**g, "wafers": 2},
+    }
+    (tmp_path / "shift.json").write_text(
+        json.dumps(
+            {
+                "weighting": "none",
+                "product_proxy": "dies per wafer",
+                "per_seed": [seed_row, seed_row],
+            }
+        )
+    )
+    block = build(tmp_path)
+    assert "| Test, rescored as if it had Training's class mix | 0.500 ± 0.000 |" in block
+    row = "| product not in Training | 2 | 0.500 ± 0.000 | 0.100 ± 0.000 | 0.400 ± 0.000 |"
+    assert row in block

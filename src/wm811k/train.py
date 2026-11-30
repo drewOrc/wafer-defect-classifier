@@ -99,6 +99,10 @@ def fit(
     return model, history
 
 
+def predictions_path(cfg: Config, weighting: str, seed: int) -> Path:
+    return cfg.arrays_path.parent / "predictions" / f"cnn_{weighting}_seed{seed}_test.npy"
+
+
 def run(cfg: Config, seed: int, weighting: str) -> dict[str, Any]:
     set_determinism(seed, cfg.threads)
     a = load_arrays(cfg.arrays_path)
@@ -119,6 +123,7 @@ def run(cfg: Config, seed: int, weighting: str) -> dict[str, Any]:
         seed=seed,
     )
     test_idx = np.flatnonzero(is_test)
+    test_pred = predict(model, x[test_idx], cfg.batch_size)
     result = {
         "model": "WaferCNN",
         "seed": seed,
@@ -126,11 +131,16 @@ def run(cfg: Config, seed: int, weighting: str) -> dict[str, Any]:
         "image_size": cfg.image_size,
         "history": history,
         "validation": summarize(y[va], predict(model, x[va], cfg.batch_size)),
-        "test": summarize(y[test_idx], predict(model, x[test_idx], cfg.batch_size)),
+        "test": summarize(y[test_idx], test_pred),
     }
     out = cfg.results_dir / "runs" / f"cnn_{weighting}_seed{seed}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    # Per-wafer predictions, in test order, for the shift analysis; derived from the data,
+    # so they stay next to it (gitignored) rather than in results/.
+    pred_path = predictions_path(cfg, weighting, seed)
+    pred_path.parent.mkdir(parents=True, exist_ok=True)
+    np.save(pred_path, test_pred.astype(np.int8), allow_pickle=False)
     plot_confusion(
         result["test"]["confusion"],
         f"CNN ({weighting}), seed {seed}, test",

@@ -30,15 +30,34 @@ Per-class test F1 of the selected CNN:
 | Random | 257 | 0.667 ± 0.048 |
 | Scratch | 693 | 0.000 ± 0.000 |
 
+Checks on the validation-to-test drop (WaferCNN, plain loss):
+
+| Scored on | Macro-F1 (9) |
+|---|---|
+| Validation | 0.719 ± 0.035 |
+| Test | 0.406 ± 0.023 |
+| Test, rescored as if it had Training's class mix | 0.411 ± 0.041 |
+
+Test split by whether the wafer's product (dies per wafer) occurs in Training:
+
+| Test wafers | Wafers | Macro-F1 (classes present) | 'none' flagged as defect | Defects given the right class |
+|---|---|---|---|---|
+| product seen in Training | 90,054 | 0.405 ± 0.026 | 0.217 ± 0.029 | 0.423 ± 0.058 |
+| product not in Training | 28,541 | 0.418 ± 0.027 | 0.142 ± 0.057 | 0.372 ± 0.076 |
+
 SPC over 46,293 lots: the p-chart flags 96.6% of lots, the Laney p' chart 5.1% (sigma_z = 31.3, lot-to-lot spread about 31 times binomial). Of the labeled wafers on Laney-flagged lots, 24% are 'none'.
 <!-- END RESULTS -->
 
 The CNN beats both baselines, but scores far lower on test than on
 validation. The confusion matrices (`results/figures/`) show two kinds of
 error on test: many 'none' wafers predicted as a defect, which swamps the
-rare classes, and most real Center, Loc and Scratch wafers missed. Test
-lots come from a different product mix than Training; the drop fits that
-shift, but which cause accounts for how much is not measured.
+rare classes, and most real Center, Loc and Scratch wafers missed.
+
+Two likely causes were checked and explain little of the drop (tables in
+the results block): rescoring test as if it had Training's class mix
+barely changes macro-F1, and wafers whose product never occurs in Training
+score about the same as the rest. The cause is still open
+([#3](https://github.com/drewOrc/wafer-defect-classifier/issues/3)).
 
 ## Method
 
@@ -58,8 +77,8 @@ Details: [docs/methodology.md](docs/methodology.md).
 
 ## Limitations
 
-Validation and test differ in class mix and product mix, so validation
-scores overstate test scores. WM-811K has no reliable time order, so the p-chart and Laney p' chart are
+Validation scores overstate test scores by a wide margin, and the reason
+is not yet known. WM-811K has no reliable time order, so the p-chart and Laney p' chart are
 an exploratory, lot-level analysis, not real-time process monitoring. See
 [docs/spc-limitations.md](docs/spc-limitations.md).
 

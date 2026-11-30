@@ -1,4 +1,4 @@
-.PHONY: setup lint format test pickle-globals prepare baselines train train-all spc report
+.PHONY: setup lint format test pickle-globals prepare baselines train train-all spc shift report
 
 CONFIG ?= configs/baseline.yaml
 SEED ?= 42
@@ -44,6 +44,10 @@ train-all:
 
 spc:
 	uv run python -m wm811k.spc --config $(CONFIG)
+
+# Validation-to-test drop: class mix and unseen products (needs data/predictions from make train).
+shift:
+	uv run python -m wm811k.shift --config $(CONFIG) --weighting none
 
 # README results block from results/*.json; `make test` fails while it is stale.
 report:

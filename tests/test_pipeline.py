@@ -52,3 +52,15 @@ def test_baselines_and_spc_run(tmp_path):
     b = baselines.run(arrays, 42, cfg.val_fraction)
     assert b["logreg_32px"]["macro_f1_9"] > b["majority"]["macro_f1_9"]
     assert spc_run(arrays)["lots"] == 20
+
+
+def test_shift_runs_on_saved_predictions(tmp_path):
+    from wm811k import shift
+
+    cfg, _ = _setup(tmp_path)
+    train.run(cfg, 42, "none")
+    (cfg.results_dir / "data_summary.json").write_text("{}")
+    r = shift.run(cfg, "none", seeds=(42,))
+    s = r["per_seed"][0]
+    assert s["test_seen_product"]["wafers"] + s["test_unseen_product"]["wafers"] == 40
+    assert 0 <= s["test_macro_f1_9_training_class_mix"] <= 1

@@ -72,6 +72,20 @@ validation macro-F1.
 `configs/baseline.yaml`: 10 epochs, batch size 256, learning rate 0.001,
 seeds 42, 43, 44, both imbalance settings.
 
+## Validation-to-test drop
+
+`make shift` checks two explanations for the plain-loss CNN, using the
+per-wafer test predictions that `make train` saves under `data/predictions/`:
+
+- Class mix: rows of each test confusion matrix are rescaled so the class
+  shares match Training, and 9-class macro-F1 is recomputed. The model and
+  its predictions are unchanged; only the mix it is scored on changes.
+- Unseen products: test wafers are split by whether their die count (a
+  stand-in for the product's die layout) also occurs in Training. Each
+  group reports macro-F1 over the classes present, the share of true
+  'none' wafers flagged as a defect, and the share of defect wafers given
+  the right class.
+
 ## SPC
 
 For each lot, n is the number of dies on its wafers and d the number of

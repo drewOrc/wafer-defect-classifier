@@ -1,0 +1,72 @@
+{
+  "weighting": "none",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "product_proxy": "dies per wafer",
+  "test_wafers_with_seen_product": 0.759341,
+  "per_seed": [
+    {
+      "seed": 42,
+      "validation_macro_f1_9": 0.731538,
+      "test_macro_f1_9": 0.411915,
+      "test_macro_f1_9_training_class_mix": 0.420018,
+      "test_seen_product": {
+        "wafers": 90054,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.408893,
+        "none_false_alarm": 0.238567,
+        "defect_recall": 0.427992
+      },
+      "test_unseen_product": {
+        "wafers": 28541,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.423309,
+        "none_false_alarm": 0.125939,
+        "defect_recall": 0.389694
+      }
+    },
+    {
+      "seed": 43,
+      "validation_macro_f1_9": 0.679428,
+      "test_macro_f1_9": 0.381004,
+      "test_macro_f1_9_training_class_mix": 0.366984,
+      "test_seen_product": {
+        "wafers": 90054,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.376817,
+        "none_false_alarm": 0.184312,
+        "defect_recall": 0.363349
+      },
+      "test_unseen_product": {
+        "wafers": 28541,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.388799,
+        "none_false_alarm": 0.095571,
+        "defect_recall": 0.28905
+      }
+    },
+    {
+      "seed": 44,
+      "validation_macro_f1_9": 0.746248,
+      "test_macro_f1_9": 0.425567,
+      "test_macro_f1_9_training_class_mix": 0.446737,
+      "test_seen_product": {
+        "wafers": 90054,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.4278,
+        "none_false_alarm": 0.228915,
+        "defect_recall": 0.479104
+      },
+      "test_unseen_product": {
+        "wafers": 28541,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.442414,
+        "none_false_alarm": 0.205209,
+        "defect_recall": 0.438003
+      }
+    }
+  ]
+}

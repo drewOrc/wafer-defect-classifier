@@ -1,29 +1,55 @@
 # Methodology
 
-## Data split
+## Data
 
-WM-811K has 811,457 wafer maps, of which 172,950 carry one of 9 labels:
-none, Center, Donut, Edge-Loc, Edge-Ring, Loc, Near-full, Random, Scratch.
-Classification uses the labeled maps and the dataset's own Training / Test
-split. A stratified 10 % of Training, drawn with the run's seed, is the
-validation set. Model selection (best epoch, imbalance setting) uses
-validation only; the test set is scored once per run.
-
-`make prepare` checks the total and labeled counts and writes the per-class
+WM-811K has 811,457 wafer maps from about 46,000 lots; 172,950 of them
+carry a label. `make prepare` checks both counts and writes the per-class
 counts for each split to `results/data_summary.json`.
 
-## Input
+Fields read by `src/wm811k/data.py`:
 
-Each map is resized to 64 x 64 by nearest neighbour, so every pixel stays
-one of 0 (off wafer), 1 (pass die) or 2 (fail die).
+| Field | Meaning |
+|---|---|
+| `waferMap` | 2-D array per wafer: 0 off wafer, 1 pass die, 2 fail die; size varies by product |
+| `lotName` | lot the wafer belongs to |
+| `failureType` | pattern label, empty for unlabeled wafers |
+| `trianTestLabel` | Training or Test (the column name is misspelled in the file) |
+
+## Classes
+
+Definitions follow Wu, Jang and Chen (2015).
+
+| Class | Pattern |
+|---|---|
+| none | no spatial pattern |
+| Center | fail dies clustered at the wafer center |
+| Donut | a ring of fail dies with a passing center |
+| Edge-Loc | fail dies clustered on one part of the edge |
+| Edge-Ring | fail dies around the whole edge |
+| Loc | a local cluster away from the center and the edge |
+| Near-full | fail dies over almost the whole wafer |
+| Random | fail dies scattered with no spatial structure |
+| Scratch | a narrow line or arc of fail dies |
+
+## Split
+
+The dataset's own Training / Test split. A stratified 10 % of Training,
+drawn with the run's seed, is the validation set. Model selection (best
+epoch, imbalance setting) uses validation only; the test set is scored
+once per run.
+
+## Preprocessing
+
+Each map is resized to 64 x 64 by nearest neighbour, so every pixel keeps
+one of the values 0, 1, 2, then scaled to [0, 1] as one input channel.
 
 ## Models
 
 | Model | Input | Notes |
 |---|---|---|
 | Majority class | none | always predicts the most frequent training class |
-| Logistic regression | map downsampled to 32 x 32, flattened | scikit-learn, default L2 |
-| WaferCNN | 64 x 64 map | 3 conv blocks (16, 32, 64 channels), global average pooling; about 24k parameters; Adam |
+| Logistic regression | 32 x 32 map, flattened | scikit-learn, L2, `max_iter=1000` |
+| WaferCNN | 64 x 64 map | 3 conv blocks (16, 32, 64 channels) with batch norm and max pooling, global average pooling, linear head; 24,105 parameters; Adam |
 
 ## Class imbalance
 
@@ -39,25 +65,18 @@ validation macro-F1.
 - Per-class precision, recall, F1 and support.
 - 9 x 9 confusion matrix, as counts and row-normalized.
 
-Each run writes a JSON file to `results/runs/` and a confusion matrix PNG to
-`results/figures/`.
+## Experiment settings
 
-## Seeds and determinism
-
-Seeds 42, 43 and 44. Training runs on CPU with deterministic algorithms and
-a fixed thread count, so a rerun with the same seed writes the same JSON;
-`tests/test_pipeline.py` checks this on synthetic data.
+`configs/baseline.yaml`: 10 epochs, batch size 256, learning rate 0.001,
+seeds 42, 43, 44, both imbalance settings.
 
 ## SPC
 
 For each lot, n is the number of dies on its wafers and d the number of
-fail dies, over all 811,457 maps (labels not needed).
+fail dies, over all wafers (labels not needed).
 
 - p-chart: p-bar +/- 3 sqrt(p-bar (1 - p-bar) / n_i).
-- Laney p' chart: the same limits scaled by sigma_z, the moving range of
-  the lot z-scores divided by 1.128. It widens the limits when lots vary
-  more than a binomial model allows, which large n makes likely.
+- Laney p' chart: the p-chart limits scaled by sigma_z, the average moving
+  range of the lot z-scores divided by 1.128.
 
-WM-811K has no timestamps, so lots are ordered by lot number. `results/spc.json`
-reports how many lots each chart flags and the labeled defect patterns on
-the flagged lots.
+How to read these charts on this data: [spc-limitations.md](spc-limitations.md).

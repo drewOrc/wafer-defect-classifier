@@ -1,42 +1,48 @@
 # wafer-defect-classifier
 
-Classifies the spatial defect pattern on a wafer bin map (WM-811K, 9
-classes) with a small CNN, and checks lot fail rates with a p-chart and a
-Laney p' chart.
+Compares a small CNN with simple baselines for classifying defect patterns
+on WM-811K wafer maps, and explores lot-level fail-rate analysis with
+p-charts.
 
 **Status:** experiments are in progress.
 
-## What is here
+## Method
 
-- Data preparation: reads `LSWMD.pkl`, checks wafer counts, writes plain
-  arrays.
-- Classification: a small CNN trained on CPU, compared with a majority
-  class baseline and logistic regression. Metrics are macro-F1, per-class
-  precision / recall / F1, and the confusion matrix.
-- SPC: p-chart and Laney p' chart of fail-die fraction per lot.
+- The dataset's own Training / Test split; a seeded, stratified 10 % of
+  Training is held out for validation and used for model selection only.
+- Each map resized to 64 x 64 by nearest neighbour, so pixels stay off
+  wafer, pass die or fail die.
+- WaferCNN: three conv blocks and global average pooling, about 24k
+  parameters, trained on CPU.
+- Baselines: majority class, and logistic regression on the map
+  downsampled to 32 x 32.
+- Metrics: macro-F1 over 9 classes and over the 8 defect classes,
+  per-class F1, confusion matrix; seeds 42, 43, 44.
 
-Method details: [docs/methodology.md](docs/methodology.md).
+Details: [docs/methodology.md](docs/methodology.md).
 
-## Reproduce
+## Limitations
 
-Needs [uv](https://docs.astral.sh/uv/) and about 5 GiB of free disk.
-Download `LSWMD.pkl` from Kaggle (see [Data and license](#data-and-license))
-and put it at `data/LSWMD.pkl`, then:
+WM-811K has no reliable time order, so the p-chart and Laney p' chart are
+an exploratory, lot-level analysis, not real-time process monitoring. See
+[docs/spc-limitations.md](docs/spc-limitations.md).
+
+## Setup
+
+Needs [uv](https://docs.astral.sh/uv/).
 
 ```bash
 make setup
-make prepare
-make train-all
-make spc
+make test
 ```
 
 ## Data and license
 
-Data: WM-811K, available on Kaggle as
-[qingyi/wm811k-wafer-map](https://www.kaggle.com/datasets/qingyi/wm811k-wafer-map).
-It is not included in this repo. Cite Wu, Jang and Chen, "Wafer Map
-Failure Pattern Recognition and Similarity Ranking for Large-Scale Data
-Sets", IEEE Transactions on Semiconductor Manufacturing 28(1), 2015.
+The data is not included. WM-811K is available on Kaggle as
+[qingyi/wm811k-wafer-map](https://www.kaggle.com/datasets/qingyi/wm811k-wafer-map);
+cite Wu, Jang and Chen, "Wafer Map Failure Pattern Recognition and
+Similarity Ranking for Large-Scale Data Sets", IEEE Transactions on
+Semiconductor Manufacturing 28(1), 2015. Users are responsible for
+confirming their own right to use the data.
 
-Code: MIT. Any wafer map images in this repo come from WM-811K and are not
-covered by the MIT license. Details: [docs/data-governance.md](docs/data-governance.md).
+Code: MIT. See [docs/data-handling.md](docs/data-handling.md).

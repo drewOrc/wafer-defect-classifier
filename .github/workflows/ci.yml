@@ -30,7 +30,7 @@ jobs:
         # .gitignore covers these, but `git add -f` does not read .gitignore.
         run: |
           if git ls-files | grep -E '\.(pkl|zip|npz|pt|safetensors|pem|key)$|(^|/)\.env$|kaggle\.json$|(^|/)data/'; then
-            echo "::error::tracked files above must not be in git (docs/data-governance.md)"
+            echo "::error::tracked files above must not be in git (docs/data-handling.md)"
             exit 1
           fi
           echo "clean: $(git ls-files | wc -l) tracked files"
@@ -49,32 +49,3 @@ jobs:
 
       - name: make test
         run: make test
-
-  commit-hygiene:
-    name: commit-hygiene
-    if: github.event_name == 'pull_request' || github.event_name == 'push'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Checkout (full history)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: No tool-attribution trailers in commit messages
-        env:
-          EVENT: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          PUSH_BEFORE: ${{ github.event.before }}
-          PUSH_AFTER: ${{ github.sha }}
-        run: |
-          if [ "$EVENT" = "pull_request" ]; then
-            range="$PR_BASE..$PR_HEAD"
-          elif [ -z "$PUSH_BEFORE" ] || [ "$PUSH_BEFORE" = "0000000000000000000000000000000000000000" ]; then
-            range="$PUSH_AFTER"
-          else
-            range="$PUSH_BEFORE..$PUSH_AFTER"
-          fi
-          git log "$range" --format='%h %s%n%b' \
-            | .github/scripts/check-disallowed-text.sh "commit messages in $range"

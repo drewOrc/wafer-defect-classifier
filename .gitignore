@@ -1,4 +1,4 @@
-# Data never goes in git (docs/data-governance.md): the pickle, the zip, converted arrays.
+# Data never goes in git (docs/data-handling.md): the pickle, the zip, converted arrays.
 data/
 *.pkl
 *.zip

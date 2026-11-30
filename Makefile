@@ -3,6 +3,7 @@
 CONFIG ?= configs/baseline.yaml
 SEED ?= 42
 SEEDS := 42 43 44
+PICKLE ?= data/LSWMD.pkl.zip
 
 setup:
 	uv sync --locked
@@ -21,7 +22,7 @@ test:
 
 # Lists the globals LSWMD.pkl would import, without running it. Review before prepare.
 pickle-globals:
-	uv run python -I scripts/pickle_globals.py data/LSWMD.pkl
+	uv run python -I scripts/pickle_globals.py $(PICKLE)
 
 # pickle -> data/wm811k_64.npz and results/data_summary.json; exit 1 on count mismatch.
 prepare:

@@ -38,11 +38,17 @@ def test_file_opening_numpy_class_is_refused(tmp_path):
         safe_load_pickle(path)
 
 
-def test_plain_numpy_array_loads(tmp_path):
+def _py2_slice_pickle() -> bytes:
+    """A pickle naming __builtin__.slice, the Python 2 spelling LSWMD.pkl uses."""
+    data = pickle.dumps(slice(1, 5), protocol=2)  # protocol 2 writes Python 2 names
+    assert b"c__builtin__\nslice\n" in data
+    return data
+
+
+def test_python2_module_names_are_mapped_and_allowed(tmp_path):
     path = tmp_path / "ok.pkl"
-    arr = np.array([[0, 1], [2, 1]], dtype=np.uint8)
-    path.write_bytes(pickle.dumps(arr, protocol=2))
-    np.testing.assert_array_equal(safe_load_pickle(path), arr)
+    path.write_bytes(_py2_slice_pickle())
+    assert safe_load_pickle(path) == slice(1, 5)
 
 
 def test_first_label_reads_nested_and_empty():
@@ -109,3 +115,28 @@ def test_npz_round_trip_needs_no_pickle(tmp_path):
     assert b.keys() == a.keys()
     for k in a:
         np.testing.assert_array_equal(a[k], b[k])
+
+
+def test_zip_is_read_like_the_bare_pickle(tmp_path):
+    import zipfile
+
+    from wm811k.data import sha256_of
+
+    bare = tmp_path / "LSWMD.pkl"
+    bare.write_bytes(_py2_slice_pickle())
+    zipped = tmp_path / "LSWMD.pkl.zip"
+    with zipfile.ZipFile(zipped, "w") as z:
+        z.write(bare, "LSWMD.pkl")
+    assert sha256_of(zipped) == sha256_of(bare)
+    assert safe_load_pickle(zipped) == slice(1, 5)
+
+
+def test_zip_with_extra_members_is_refused(tmp_path):
+    import zipfile
+
+    zipped = tmp_path / "x.zip"
+    with zipfile.ZipFile(zipped, "w") as z:
+        z.writestr("LSWMD.pkl", b"")
+        z.writestr("other.py", b"")
+    with pytest.raises(ValueError, match="one .pkl member"):
+        safe_load_pickle(zipped)

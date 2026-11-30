@@ -23,7 +23,7 @@ def _synthetic(n: int, seed: int):
 def _train(seed):
     set_determinism(seed, threads=2)
     x, y = _synthetic(120, 0)
-    tr, va = split_train_val(y, 0.25, seed)
+    tr, va = split_train_val(y, np.arange(len(y)) // 4, 0.25, seed)
     model, history = fit(
         x[tr],
         y[tr],
@@ -59,9 +59,11 @@ def test_inverse_sqrt_weights_favor_rare_classes_and_skip_absent_ones():
     assert torch.equal(class_weights(np.array([0, 1]), "none"), torch.ones(9))
 
 
-def test_split_is_stratified_and_seeded():
-    y = np.array([0] * 90 + [1] * 10)
-    tr1, va1 = split_train_val(y, 0.1, 42)
-    tr2, va2 = split_train_val(y, 0.1, 42)
+def test_split_keeps_each_lot_on_one_side_and_is_seeded():
+    y = np.array([0] * 150 + [1] * 50)
+    lots = np.arange(200) // 5  # 40 lots of 5 wafers; lots 30 to 39 hold class 1
+    tr1, va1 = split_train_val(y, lots, 0.1, 42)
+    tr2, va2 = split_train_val(y, lots, 0.1, 42)
     np.testing.assert_array_equal(va1, va2)
-    assert np.sum(y[va1] == 1) == 1 and len(set(tr1) & set(va1)) == 0
+    assert not set(lots[tr1]) & set(lots[va1])
+    assert np.sum(y[va1] == 1) > 0 and 10 <= len(va1) <= 30

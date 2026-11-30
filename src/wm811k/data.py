@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import pickle
+import zipfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 import numpy as np
 import pandas as pd
@@ -13,27 +16,22 @@ import pandas as pd
 from wm811k import CLASSES
 
 # Unpickling calls whatever callables the file names, so only these exact names may be
-# called. shortcut: the pandas names are a guess until `scripts/pickle_globals.py` lists the
-# real file's globals (statically, nothing runs); pin that list here once reviewed.
+# called. This is the full list `make pickle-globals` found in LSWMD.pkl (2026-11-30),
+# after the renames below; nothing else is needed to rebuild the DataFrame.
 ALLOWED_GLOBALS = {
-    ("builtins", "object"),
     ("builtins", "slice"),
-    ("copyreg", "_reconstructor"),
-    ("_codecs", "encode"),
     ("numpy", "ndarray"),
     ("numpy", "dtype"),
     ("numpy.core.multiarray", "_reconstruct"),
     ("numpy.core.multiarray", "scalar"),
-    ("numpy._core.multiarray", "_reconstruct"),
-    ("numpy._core.multiarray", "scalar"),
     ("pandas.core.frame", "DataFrame"),
-    ("pandas.core.internals.managers", "BlockManager"),
+    ("pandas.core.internals", "BlockManager"),
     ("pandas.core.indexes.base", "Index"),
     ("pandas.core.indexes.base", "_new_Index"),
     ("pandas.core.indexes.range", "RangeIndex"),
 }
-# The 2018 pickle predates pandas moving these modules under pandas.core.
-_RENAMED_MODULES = {"pandas.indexes": "pandas.core.indexes"}
+# Written by Python 2 and a 2017-era pandas, before these modules moved.
+_RENAMED_MODULES = {"__builtin__": "builtins", "pandas.indexes": "pandas.core.indexes"}
 
 EXPECTED_TOTAL = 811_457
 EXPECTED_LABELED = 172_950
@@ -53,9 +51,25 @@ class _AllowlistUnpickler(pickle.Unpickler):
         return super().find_class(module, name)
 
 
+@contextmanager
+def open_pickle(path: Path) -> Iterator[BinaryIO]:
+    """Open the pickle, or stream it out of a zip holding only that file (saves 2 GB of disk)."""
+    if path.suffix != ".zip":
+        with path.open("rb") as f:
+            yield f
+        return
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        if len(names) != 1 or not names[0].endswith(".pkl"):
+            raise ValueError(f"{path}: expected one .pkl member, found {names}")
+        with z.open(names[0]) as f:
+            yield f
+
+
 def sha256_of(path: Path) -> str:
+    """SHA-256 of the pickle bytes, the same whether it is zipped or not."""
     h = hashlib.sha256()
-    with path.open("rb") as f:
+    with open_pickle(path) as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
@@ -63,7 +77,7 @@ def sha256_of(path: Path) -> str:
 
 def safe_load_pickle(path: Path) -> Any:
     # latin1: the file was written by Python 2 and holds numpy byte buffers.
-    with path.open("rb") as f:
+    with open_pickle(path) as f:
         return _AllowlistUnpickler(f, encoding="latin1").load()
 
 
@@ -115,6 +129,11 @@ def build_arrays(df: pd.DataFrame, size: int) -> dict[str, np.ndarray]:
         "w_fail": w_fail,
         "w_label": w_label,
     }
+
+
+def labeled_lots(arrays: dict[str, np.ndarray]) -> np.ndarray:
+    """Lot of each labeled wafer, aligned with X and y."""
+    return arrays["w_lot"][arrays["w_label"] >= 0]
 
 
 def summarize(arrays: dict[str, np.ndarray], sha256: str) -> dict[str, Any]:

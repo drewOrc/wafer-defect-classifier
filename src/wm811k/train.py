@@ -11,12 +11,12 @@ from typing import Any
 
 import numpy as np
 import torch
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedGroupKFold
 from torch import nn
 
 from wm811k import CLASSES
 from wm811k.config import Config, load_config
-from wm811k.data import load_arrays
+from wm811k.data import labeled_lots, load_arrays
 from wm811k.metrics import plot_confusion, summarize
 from wm811k.model import WaferCNN, to_tensor
 
@@ -37,9 +37,13 @@ def class_weights(y: np.ndarray, mode: str) -> torch.Tensor:
     return torch.tensor(w / w[counts > 0].mean(), dtype=torch.float32)
 
 
-def split_train_val(y: np.ndarray, val_fraction: float, seed: int) -> tuple[np.ndarray, np.ndarray]:
-    idx = np.arange(len(y))
-    return train_test_split(idx, test_size=val_fraction, stratify=y, random_state=seed)
+def split_train_val(
+    y: np.ndarray, lots: np.ndarray, val_fraction: float, seed: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Whole lots go to validation, as the official test split shares no lot with Training;
+    a random wafer split put the same lot on both sides and overstated validation F1."""
+    folds = StratifiedGroupKFold(n_splits=round(1 / val_fraction), shuffle=True, random_state=seed)
+    return next(folds.split(np.zeros(len(y)), y, groups=lots))
 
 
 @torch.no_grad()
@@ -101,7 +105,8 @@ def run(cfg: Config, seed: int, weighting: str) -> dict[str, Any]:
     a = load_arrays(cfg.arrays_path)
     x, y, is_test = a["X"], a["y"], a["is_test"]
     train_idx = np.flatnonzero(~is_test)
-    tr, va = split_train_val(y[train_idx], cfg.val_fraction, seed)
+    lots = labeled_lots(a)
+    tr, va = split_train_val(y[train_idx], lots[train_idx], cfg.val_fraction, seed)
     tr, va = train_idx[tr], train_idx[va]
     model, history = fit(
         x[tr],

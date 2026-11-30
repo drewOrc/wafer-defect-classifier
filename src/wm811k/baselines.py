@@ -10,7 +10,7 @@ import numpy as np
 from sklearn.linear_model import LogisticRegression
 
 from wm811k.config import load_config
-from wm811k.data import load_arrays
+from wm811k.data import labeled_lots, load_arrays
 from wm811k.metrics import summarize
 from wm811k.train import split_train_val
 
@@ -25,7 +25,7 @@ def downsample(maps: np.ndarray, size: int) -> np.ndarray:
 def run(arrays: dict[str, np.ndarray], seed: int, val_fraction: float) -> dict:
     x, y, is_test = arrays["X"], arrays["y"], arrays["is_test"]
     train_idx = np.flatnonzero(~is_test)
-    tr, _ = split_train_val(y[train_idx], val_fraction, seed)
+    tr, _ = split_train_val(y[train_idx], labeled_lots(arrays)[train_idx], val_fraction, seed)
     tr = train_idx[tr]
     test_idx = np.flatnonzero(is_test)
     majority = int(np.bincount(y[tr]).argmax())

@@ -1,8 +1,9 @@
 # Baseline CNN (docs/methodology.md). Paths are relative to the repo root.
-pickle_path: data/LSWMD.pkl
-# SHA-256 of LSWMD.pkl. Empty until the first `make prepare` records it in
-# results/data_summary.json; then copy it here so later runs refuse a different file.
-pickle_sha256: ""
+# LSWMD.pkl, or the Kaggle zip holding it (read without extracting)
+pickle_path: data/LSWMD.pkl.zip
+# SHA-256 of the pickle bytes (recorded by `make prepare` in results/data_summary.json);
+# `make prepare` refuses any other file. Empty disables the check.
+pickle_sha256: "1d04fccb3dd3176b276878b926b20fead7e077c5751e4d353ea9741a5e7b5c65"
 arrays_path: data/wm811k_64.npz
 results_dir: results
 image_size: 64

@@ -1,4 +1,4 @@
-"""Majority class and logistic regression baselines (docs/PLAN.md section 3, AC2)."""
+"""Majority class and logistic regression baselines."""
 
 from __future__ import annotations
 

@@ -19,11 +19,11 @@ format:
 test:
 	uv run pytest
 
-# Lists the globals LSWMD.pkl would import, without running it (AC1). Review before prepare.
+# Lists the globals LSWMD.pkl would import, without running it. Review before prepare.
 pickle-globals:
 	uv run python -I scripts/pickle_globals.py data/LSWMD.pkl
 
-# AC0: pickle -> data/wm811k_64.npz and results/data_summary.json; exit 1 on count mismatch.
+# pickle -> data/wm811k_64.npz and results/data_summary.json; exit 1 on count mismatch.
 prepare:
 	uv run python -m wm811k.prepare --config $(CONFIG)
 
@@ -33,7 +33,7 @@ baselines:
 train:
 	uv run python -m wm811k.train --config $(CONFIG) --seed $(SEED) $(if $(WEIGHTING),--weighting $(WEIGHTING),)
 
-# AC2 and AC4: both imbalance settings, three seeds, plus baselines.
+# Both imbalance settings, three seeds, plus baselines.
 train-all:
 	set -e; for s in $(SEEDS); do \
 		$(MAKE) baselines SEED=$$s; \

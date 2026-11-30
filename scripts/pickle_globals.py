@@ -1,4 +1,4 @@
-"""List every global a pickle would import, without unpickling it (AC1).
+"""List every global a pickle would import, without unpickling it.
 
 pickletools only parses opcodes; no code in the file runs. Review the list,
 then pin it as ALLOWED_GLOBALS in src/wm811k/data.py.

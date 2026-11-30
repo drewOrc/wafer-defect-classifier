@@ -1,4 +1,4 @@
-"""Train and score the CNN for one seed and one imbalance setting (docs/PLAN.md AC2 to AC5)."""
+"""Train and score the CNN for one seed and one imbalance setting."""
 
 from __future__ import annotations
 

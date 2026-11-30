@@ -1,4 +1,4 @@
-"""p-chart and Laney p' chart on lot fail-die fractions (docs/PLAN.md AC6)."""
+"""p-chart and Laney p' chart on lot fail-die fractions."""
 
 from __future__ import annotations
 

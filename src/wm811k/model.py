@@ -16,7 +16,7 @@ def _block(c_in: int, c_out: int) -> nn.Sequential:
 
 
 class WaferCNN(nn.Module):
-    """Three conv blocks and global average pooling; about 25k parameters."""
+    """Three conv blocks and global average pooling; about 24k parameters."""
 
     def __init__(self, n_classes: int = len(CLASSES)) -> None:
         super().__init__()

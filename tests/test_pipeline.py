@@ -1,4 +1,4 @@
-"""npz -> train.run / baselines.run / spc on synthetic data, end to end (AC3, AC5)."""
+"""npz -> train.run / baselines.run / spc on synthetic data, end to end."""
 
 import dataclasses
 

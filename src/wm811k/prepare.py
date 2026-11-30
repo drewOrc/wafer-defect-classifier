@@ -1,4 +1,4 @@
-"""LSWMD.pkl -> data/wm811k_64.npz and results/data_summary.json (docs/PLAN.md AC0)."""
+"""LSWMD.pkl -> data/wm811k_64.npz and results/data_summary.json."""
 
 from __future__ import annotations
 

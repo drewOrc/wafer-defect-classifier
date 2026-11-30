@@ -1,4 +1,4 @@
-"""Read LSWMD.pkl safely and turn it into plain arrays (docs/PLAN.md AC0, AC1)."""
+"""Read LSWMD.pkl safely and turn it into plain arrays (docs/data-governance.md)."""
 
 from __future__ import annotations
 

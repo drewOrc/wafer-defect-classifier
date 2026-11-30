@@ -30,7 +30,7 @@ jobs:
         # .gitignore covers these, but `git add -f` does not read .gitignore.
         run: |
           if git ls-files | grep -E '\.(pkl|zip|npz|pt|safetensors|pem|key)$|(^|/)\.env$|kaggle\.json$|(^|/)data/'; then
-            echo "::error::tracked files above must not be in git (docs/PLAN.md section 2)"
+            echo "::error::tracked files above must not be in git (docs/data-governance.md)"
             exit 1
           fi
           echo "clean: $(git ls-files | wc -l) tracked files"

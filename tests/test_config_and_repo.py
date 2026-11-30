@@ -22,6 +22,6 @@ def test_unknown_or_missing_key_is_rejected(tmp_path):
 
 
 def test_at_most_ten_example_images():
-    # AC8: the data's rights holders own these images; keep the sample small.
+    # The dataset's rights holders own these images; keep the sample small.
     examples = ROOT / "results" / "examples"
     assert len(list(examples.glob("*"))) <= 10 if examples.exists() else True

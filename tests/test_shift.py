@@ -2,7 +2,14 @@ import numpy as np
 import pytest
 from sklearn.metrics import f1_score
 
-from wm811k.shift import f1_from_confusion, group_metrics, prior_reweighted
+from wm811k.shift import (
+    f1_from_confusion,
+    fully_labeled_lot,
+    group_metrics,
+    labeling_by_split,
+    pattern_strength,
+    prior_reweighted,
+)
 
 
 def _confusion(y, p):
@@ -64,3 +71,46 @@ def test_reweighting_handles_classes_missing_from_test_and_refuses_missing_from_
 
 def test_empty_group_reports_zero_wafers_not_nan():
     assert group_metrics(np.array([], int), np.array([], int)) == {"wafers": 0}
+
+
+def test_fully_labeled_lot_marks_every_wafer_of_complete_lots():
+    lots = np.array(["a", "a", "b", "b", "b"])
+    labels = np.array([0, 3, 1, -1, 0])
+    assert fully_labeled_lot(lots, labels).tolist() == [True, True, False, False, False]
+
+
+def test_labeling_by_split():
+    # lot a: Training, 1 of 2 labeled, no 'none'; lot b: Test, all labeled, has 'none'
+    arrays = {
+        "w_lot": np.array(["a", "a", "b", "b"]),
+        "w_label": np.array([2, -1, 0, 5]),
+        "is_test": np.array([False, True, True]),  # aligned with the 3 labeled wafers
+    }
+    r = labeling_by_split(arrays)
+    assert r["training"] == {
+        "lots": 1,
+        "median_share_of_wafers_labeled": 0.5,
+        "fully_labeled_lots": 0.0,
+        "lots_without_none_label": 1.0,
+    }
+    assert r["test"]["fully_labeled_lots"] == 1.0 and r["test"]["lots_without_none_label"] == 0.0
+
+
+def _wafer(n=32):
+    yy, xx = np.mgrid[:n, :n]
+    r = np.hypot(yy - (n - 1) / 2, xx - (n - 1) / 2) / (n / 2)
+    m = np.where(r < 1, 1, 0).astype(np.uint8)
+    return m, r
+
+
+def test_center_blob_scores_high_and_edge_ring_scores_as_edge():
+    center, r = _wafer()
+    center[r < 0.3] = 2
+    ring, _ = _wafer()
+    ring[(r >= 0.8) & (r < 1)] = 2
+    clean, _ = _wafer()
+    maps = np.stack([center, ring, clean])
+    c = pattern_strength(maps, "Center")
+    e = pattern_strength(maps, "Edge-Ring")
+    assert c[0] == pytest.approx(1.0) and c[2] == 0.0 and c[1] < 0
+    assert e[1] == pytest.approx(1.0) and e[2] == 0.0 and e[0] < 0

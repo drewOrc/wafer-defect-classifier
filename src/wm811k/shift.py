@@ -58,6 +58,65 @@ def group_metrics(y: np.ndarray, pred: np.ndarray) -> dict[str, float | int]:
     }
 
 
+def fully_labeled_lot(w_lot: np.ndarray, w_label: np.ndarray) -> np.ndarray:
+    """Per wafer (all wafers): True if every wafer of its lot carries a label."""
+    _, inv = np.unique(w_lot, return_inverse=True)
+    full = np.bincount(inv, weights=w_label >= 0) == np.bincount(inv)
+    return full[inv]
+
+
+def labeling_by_split(arrays: dict[str, np.ndarray]) -> dict[str, dict[str, float | int]]:
+    """How the lots of each split were labeled: share labeled, fully labeled, without 'none'."""
+    w_lot, w_label = arrays["w_lot"], arrays["w_label"]
+    labeled = w_label >= 0
+    in_test = np.zeros(len(w_lot), bool)
+    in_test[np.flatnonzero(labeled)] = arrays["is_test"]
+    _, inv = np.unique(w_lot, return_inverse=True)
+    wafers = np.bincount(inv)
+    n_labeled = np.bincount(inv, weights=labeled)
+    n_test = np.bincount(inv, weights=in_test)
+    n_none = np.bincount(inv, weights=w_label == 0)
+    out = {}
+    for name, lots in (("training", (n_labeled > 0) & (n_test == 0)), ("test", n_test > 0)):
+        if not lots.any():
+            out[name] = {"lots": 0}
+            continue
+        share = n_labeled[lots] / wafers[lots]
+        out[name] = {
+            "lots": int(lots.sum()),
+            "median_share_of_wafers_labeled": round(float(np.median(share)), 6),
+            "fully_labeled_lots": round(float(np.mean(share == 1)), 6),
+            "lots_without_none_label": round(float(np.mean(n_none[lots] == 0)), 6),
+        }
+    return out
+
+
+def band_fail_rate(maps: np.ndarray, lo: float, hi: float) -> np.ndarray:
+    """Fail-die share per map inside the ring lo <= r < hi (r = 1 at the map's inscribed circle)."""
+    n = maps.shape[1]
+    yy, xx = np.mgrid[:n, :n]
+    r = np.hypot(yy - (n - 1) / 2, xx - (n - 1) / 2) / (n / 2)
+    ring = (r >= lo) & (r < hi)
+    dies = ((maps > 0) & ring).sum(axis=(1, 2))
+    return ((maps == 2) & ring).sum(axis=(1, 2)) / np.maximum(dies, 1)
+
+
+# Simple strength scores for the two radial patterns: how much more the pattern's region fails.
+STRENGTH = {
+    "Center": ("center (r < 0.3) minus outer (0.3 to 0.9) fail rate", (0.0, 0.3), (0.3, 0.9)),
+    "Edge-Ring": ("edge (r >= 0.8) minus inner (r < 0.6) fail rate", (0.8, 1.01), (0.0, 0.6)),
+}
+
+
+def pattern_strength(maps: np.ndarray, pattern: str) -> np.ndarray:
+    _, region, rest = STRENGTH[pattern]
+    return band_fail_rate(maps, *region) - band_fail_rate(maps, *rest)
+
+
+def _median(values: np.ndarray) -> float | None:
+    return round(float(np.median(values)), 6) if len(values) else None
+
+
 def run(cfg: Config, weighting: str, seeds: tuple[int, ...] = SEEDS) -> dict[str, Any]:
     a = load_arrays(cfg.arrays_path)
     y, is_test = a["y"], a["is_test"]
@@ -68,17 +127,32 @@ def run(cfg: Config, weighting: str, seeds: tuple[int, ...] = SEEDS) -> dict[str
     # die count per wafer stands in for the product (one die layout per product)
     seen = np.isin(dies[is_test], np.unique(dies[~is_test]))
     y_test = y[is_test]
+    full = fully_labeled_lot(a["w_lot"], a["w_label"])[a["w_label"] >= 0]
     out: dict[str, Any] = {
         "weighting": weighting,
         "seeds": list(seeds),
         "product_proxy": "dies per wafer",
         "test_wafers_with_seen_product": round(float(seen.mean()), 6),
+        "labeling": labeling_by_split(a),
+        "pattern_strength": {},
         "per_seed": [],
     }
+    x = a["X"]
+    strength = {}
+    for pattern, (definition, _, _) in STRENGTH.items():
+        c = CLASSES.index(pattern)
+        strength[pattern] = pattern_strength(x[is_test & (y == c)], pattern)
+        out["pattern_strength"][pattern] = {
+            "score": definition,
+            "training_median": _median(pattern_strength(x[~is_test & (y == c)], pattern)),
+            "test_median": _median(strength[pattern]),
+        }
     for seed in seeds:
         run_file = cfg.results_dir / "runs" / f"cnn_{weighting}_seed{seed}.json"
         r = json.loads(run_file.read_text(encoding="utf-8"))
-        pred = np.load(predictions_path(cfg, weighting, seed), allow_pickle=False).astype(np.int64)
+        with np.load(predictions_path(cfg, weighting, seed), allow_pickle=False) as f:
+            pred = f["test"].astype(np.int64)
+            va, val_pred = f["val_index"], f["val"].astype(np.int64)
         if len(pred) != len(y_test):
             raise ValueError(f"seed {seed}: {len(pred)} predictions for {len(y_test)} test wafers")
         out["per_seed"].append(
@@ -91,6 +165,20 @@ def run(cfg: Config, weighting: str, seeds: tuple[int, ...] = SEEDS) -> dict[str
                 ),
                 "test_seen_product": group_metrics(y_test[seen], pred[seen]),
                 "test_unseen_product": group_metrics(y_test[~seen], pred[~seen]),
+                "validation_fully_labeled_lots": group_metrics(y[va][full[va]], val_pred[full[va]]),
+                "validation_partly_labeled_lots": group_metrics(
+                    y[va][~full[va]], val_pred[~full[va]]
+                ),
+                "test_all": group_metrics(y_test, pred),
+                "test_strength_found_vs_missed": {
+                    pattern: {
+                        "found": int((pred[y_test == c] == c).sum()),
+                        "found_median": _median(strength[pattern][pred[y_test == c] == c]),
+                        "missed_median": _median(strength[pattern][pred[y_test == c] != c]),
+                    }
+                    for pattern in STRENGTH
+                    for c in [CLASSES.index(pattern)]
+                },
             }
         )
     return out

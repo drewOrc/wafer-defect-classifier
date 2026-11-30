@@ -76,31 +76,54 @@ def test_committed_readme_matches_committed_results(monkeypatch):
     assert main() == 0
 
 
-def test_shift_section_reports_both_product_groups(tmp_path):
+def test_shift_section_reports_groups_labeling_and_strength(tmp_path):
     _write_runs(tmp_path)
-    g = {
-        "wafers": 5,
-        "macro_f1_present_classes": 0.5,
-        "none_false_alarm": 0.1,
-        "defect_recall": 0.4,
-    }
+    g = {"wafers": 5, "none_false_alarm": 0.1, "defect_recall": 0.4}
+    groups = [
+        "validation_partly_labeled_lots",
+        "validation_fully_labeled_lots",
+        "test_all",
+        "test_seen_product",
+        "test_unseen_product",
+    ]
     seed_row = {
         "validation_macro_f1_9": 0.7,
         "test_macro_f1_9": 0.4,
         "test_macro_f1_9_training_class_mix": 0.5,
-        "test_seen_product": g,
-        "test_unseen_product": {**g, "wafers": 2},
+        **{k: g for k in groups},
+        "test_strength_found_vs_missed": {
+            "Center": {"found": 1, "found_median": 0.4, "missed_median": 0.1}
+        },
+    }
+    labeling = {
+        "training": {
+            "lots": 10,
+            "median_share_of_wafers_labeled": 0.25,
+            "fully_labeled_lots": 0.1,
+            "lots_without_none_label": 0.7,
+        },
+        "test": {
+            "lots": 8,
+            "median_share_of_wafers_labeled": 1.0,
+            "fully_labeled_lots": 0.8,
+            "lots_without_none_label": 0.003,
+        },
     }
     (tmp_path / "shift.json").write_text(
         json.dumps(
             {
                 "weighting": "none",
                 "product_proxy": "dies per wafer",
+                "labeling": labeling,
+                "pattern_strength": {
+                    "Center": {"score": "s", "training_median": 0.42, "test_median": 0.14}
+                },
                 "per_seed": [seed_row, seed_row],
             }
         )
     )
     block = build(tmp_path)
     assert "| Test, rescored as if it had Training's class mix | 0.500 ± 0.000 |" in block
-    row = "| product not in Training | 2 | 0.500 ± 0.000 | 0.100 ± 0.000 | 0.400 ± 0.000 |"
-    assert row in block
+    assert "| Test, product not in Training | 5 | 0.100 ± 0.000 | 0.400 ± 0.000 |" in block
+    assert "| Lots with no 'none' label | 70.0% | 0.3% |" in block
+    assert "| Center | s | 0.420 | 0.140 | 0.400 ± 0.000 | 0.100 ± 0.000 |" in block

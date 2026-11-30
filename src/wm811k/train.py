@@ -100,7 +100,7 @@ def fit(
 
 
 def predictions_path(cfg: Config, weighting: str, seed: int) -> Path:
-    return cfg.arrays_path.parent / "predictions" / f"cnn_{weighting}_seed{seed}_test.npy"
+    return cfg.arrays_path.parent / "predictions" / f"cnn_{weighting}_seed{seed}.npz"
 
 
 def run(cfg: Config, seed: int, weighting: str) -> dict[str, Any]:
@@ -124,23 +124,29 @@ def run(cfg: Config, seed: int, weighting: str) -> dict[str, Any]:
     )
     test_idx = np.flatnonzero(is_test)
     test_pred = predict(model, x[test_idx], cfg.batch_size)
+    val_pred = predict(model, x[va], cfg.batch_size)
     result = {
         "model": "WaferCNN",
         "seed": seed,
         "class_weighting": weighting,
         "image_size": cfg.image_size,
         "history": history,
-        "validation": summarize(y[va], predict(model, x[va], cfg.batch_size)),
+        "validation": summarize(y[va], val_pred),
         "test": summarize(y[test_idx], test_pred),
     }
     out = cfg.results_dir / "runs" / f"cnn_{weighting}_seed{seed}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    # Per-wafer predictions, in test order, for the shift analysis; derived from the data,
-    # so they stay next to it (gitignored) rather than in results/.
+    # Per-wafer predictions for the shift analysis (test in test order; validation with its
+    # labeled-wafer indices). Derived from the data, so they stay next to it, outside git.
     pred_path = predictions_path(cfg, weighting, seed)
     pred_path.parent.mkdir(parents=True, exist_ok=True)
-    np.save(pred_path, test_pred.astype(np.int8), allow_pickle=False)
+    np.savez(
+        pred_path,
+        test=test_pred.astype(np.int8),
+        val_index=va.astype(np.int64),
+        val=val_pred.astype(np.int8),
+    )
     plot_confusion(
         result["test"]["confusion"],
         f"CNN ({weighting}), seed {seed}, test",

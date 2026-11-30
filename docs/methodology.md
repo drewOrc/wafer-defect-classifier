@@ -85,6 +85,14 @@ per-wafer test predictions that `make train` saves under `data/predictions/`:
   group reports macro-F1 over the classes present, the share of true
   'none' wafers flagged as a defect, and the share of defect wafers given
   the right class.
+- Labeling: for each split, the share of each lot's wafers that carry a
+  label, and how many lots have every wafer labeled or no 'none' label.
+  Validation wafers are split by whether their lot is fully labeled.
+- Pattern strength: for Center, the fail rate inside r < 0.3 minus the fail
+  rate between r = 0.3 and 0.9; for Edge-Ring, the fail rate at r >= 0.8
+  minus the fail rate inside r < 0.6 (r = 1 at the map's inscribed
+  circle). Medians are compared between Training and Test, and between
+  test wafers the CNN finds and misses.
 
 ## SPC
 

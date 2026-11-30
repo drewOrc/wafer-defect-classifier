@@ -40,19 +40,51 @@ def shift_lines(sh: dict) -> list[str]:
         f"| Test, rescored as if it had Training's class mix | "
         f"{col('test_macro_f1_9_training_class_mix')} |",
         "",
-        f"Test split by whether the wafer's product ({sh['product_proxy']}) occurs in Training:",
+        "Error rates by group ('none' flagged: share of true 'none' wafers predicted as a "
+        "defect; defects right: share of defect wafers given the right class). Product is "
+        f"approximated by {sh['product_proxy']}.",
         "",
-        "| Test wafers | Wafers | Macro-F1 (classes present) | 'none' flagged as defect "
-        "| Defects given the right class |",
-        "|---|---|---|---|---|",
+        "| Wafers | Count | 'none' flagged | Defects right |",
+        "|---|---|---|---|",
     ]
     for name, group in (
-        ("product seen in Training", "test_seen_product"),
-        ("product not in Training", "test_unseen_product"),
+        ("Validation, lots labeled in part", "validation_partly_labeled_lots"),
+        ("Validation, lots labeled in full", "validation_fully_labeled_lots"),
+        ("Test, all", "test_all"),
+        ("Test, product seen in Training", "test_seen_product"),
+        ("Test, product not in Training", "test_unseen_product"),
     ):
         out.append(
-            f"| {name} | {runs[0][group]['wafers']:,} | {col('macro_f1_present_classes', group)} "
-            f"| {col('none_false_alarm', group)} | {col('defect_recall', group)} |"
+            f"| {name} | {runs[0][group]['wafers']:,} | {col('none_false_alarm', group)} "
+            f"| {col('defect_recall', group)} |"
+        )
+    lab = sh["labeling"]
+    tr, te = lab["training"], lab["test"]
+    out += [
+        "",
+        "How the lots were labeled:",
+        "",
+        "| | Training lots | Test lots |",
+        "|---|---|---|",
+        f"| Lots | {tr['lots']:,} | {te['lots']:,} |",
+        f"| Median share of a lot's wafers labeled | {tr['median_share_of_wafers_labeled']:.0%} "
+        f"| {te['median_share_of_wafers_labeled']:.0%} |",
+        f"| Lots with every wafer labeled | {tr['fully_labeled_lots']:.0%} "
+        f"| {te['fully_labeled_lots']:.0%} |",
+        f"| Lots with no 'none' label | {tr['lots_without_none_label']:.1%} "
+        f"| {te['lots_without_none_label']:.1%} |",
+        "",
+        "Pattern strength (median score; higher means a clearer pattern):",
+        "",
+        "| Pattern | Score | Training | Test | Test, found by CNN | Test, missed |",
+        "|---|---|---|---|---|---|",
+    ]
+    for pattern, ps in sh["pattern_strength"].items():
+        found = [r["test_strength_found_vs_missed"][pattern]["found_median"] for r in runs]
+        missed = [r["test_strength_found_vs_missed"][pattern]["missed_median"] for r in runs]
+        out.append(
+            f"| {pattern} | {ps['score']} | {ps['training_median']:.3f} | {ps['test_median']:.3f} "
+            f"| {_ms(found)} | {_ms(missed)} |"
         )
     return out
 

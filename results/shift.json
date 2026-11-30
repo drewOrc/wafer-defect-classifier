@@ -7,6 +7,32 @@
   ],
   "product_proxy": "dies per wafer",
   "test_wafers_with_seen_product": 0.759341,
+  "labeling": {
+    "training": {
+      "lots": 5809,
+      "median_share_of_wafers_labeled": 0.230769,
+      "fully_labeled_lots": 0.14753,
+      "lots_without_none_label": 0.715269
+    },
+    "test": {
+      "lots": 4953,
+      "median_share_of_wafers_labeled": 1.0,
+      "fully_labeled_lots": 0.772865,
+      "lots_without_none_label": 0.00323
+    }
+  },
+  "pattern_strength": {
+    "Center": {
+      "score": "center (r < 0.3) minus outer (0.3 to 0.9) fail rate",
+      "training_median": 0.415038,
+      "test_median": 0.143675
+    },
+    "Edge-Ring": {
+      "score": "edge (r >= 0.8) minus inner (r < 0.6) fail rate",
+      "training_median": 0.261625,
+      "test_median": 0.232013
+    }
+  },
   "per_seed": [
     {
       "seed": 42,
@@ -26,6 +52,39 @@
         "macro_f1_present_classes": 0.423309,
         "none_false_alarm": 0.125939,
         "defect_recall": 0.389694
+      },
+      "validation_fully_labeled_lots": {
+        "wafers": 1620,
+        "classes_present": 8,
+        "macro_f1_present_classes": 0.771744,
+        "none_false_alarm": 0.023783,
+        "defect_recall": 0.97829
+      },
+      "validation_partly_labeled_lots": {
+        "wafers": 3813,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.719282,
+        "none_false_alarm": 0.005023,
+        "defect_recall": 0.745614
+      },
+      "test_all": {
+        "wafers": 118595,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.411915,
+        "none_false_alarm": 0.210793,
+        "defect_recall": 0.421966
+      },
+      "test_strength_found_vs_missed": {
+        "Center": {
+          "found": 27,
+          "found_median": 0.445153,
+          "missed_median": 0.140621
+        },
+        "Edge-Ring": {
+          "found": 624,
+          "found_median": 0.291534,
+          "missed_median": 0.175442
+        }
       }
     },
     {
@@ -46,6 +105,39 @@
         "macro_f1_present_classes": 0.388799,
         "none_false_alarm": 0.095571,
         "defect_recall": 0.28905
+      },
+      "validation_fully_labeled_lots": {
+        "wafers": 1576,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.638268,
+        "none_false_alarm": 0.012155,
+        "defect_recall": 0.968703
+      },
+      "validation_partly_labeled_lots": {
+        "wafers": 3862,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.669055,
+        "none_false_alarm": 0.027417,
+        "defect_recall": 0.718349
+      },
+      "test_all": {
+        "wafers": 118595,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.381004,
+        "none_false_alarm": 0.162429,
+        "defect_recall": 0.351659
+      },
+      "test_strength_found_vs_missed": {
+        "Center": {
+          "found": 26,
+          "found_median": 0.238597,
+          "missed_median": 0.140775
+        },
+        "Edge-Ring": {
+          "found": 371,
+          "found_median": 0.32053,
+          "missed_median": 0.193683
+        }
       }
     },
     {
@@ -66,6 +158,39 @@
         "macro_f1_present_classes": 0.442414,
         "none_false_alarm": 0.205209,
         "defect_recall": 0.438003
+      },
+      "validation_fully_labeled_lots": {
+        "wafers": 1556,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.650067,
+        "none_false_alarm": 0.005643,
+        "defect_recall": 0.968657
+      },
+      "validation_partly_labeled_lots": {
+        "wafers": 3888,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.740925,
+        "none_false_alarm": 0.008217,
+        "defect_recall": 0.788797
+      },
+      "test_all": {
+        "wafers": 118595,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.425567,
+        "none_false_alarm": 0.223069,
+        "defect_recall": 0.472637
+      },
+      "test_strength_found_vs_missed": {
+        "Center": {
+          "found": 30,
+          "found_median": 0.314668,
+          "missed_median": 0.140366
+        },
+        "Edge-Ring": {
+          "found": 779,
+          "found_median": 0.268876,
+          "missed_median": 0.158661
+        }
       }
     }
   ]

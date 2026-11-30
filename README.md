@@ -38,12 +38,31 @@ Checks on the validation-to-test drop (WaferCNN, plain loss):
 | Test | 0.406 ± 0.023 |
 | Test, rescored as if it had Training's class mix | 0.411 ± 0.041 |
 
-Test split by whether the wafer's product (dies per wafer) occurs in Training:
+Error rates by group ('none' flagged: share of true 'none' wafers predicted as a defect; defects right: share of defect wafers given the right class). Product is approximated by dies per wafer.
 
-| Test wafers | Wafers | Macro-F1 (classes present) | 'none' flagged as defect | Defects given the right class |
-|---|---|---|---|---|
-| product seen in Training | 90,054 | 0.405 ± 0.026 | 0.217 ± 0.029 | 0.423 ± 0.058 |
-| product not in Training | 28,541 | 0.418 ± 0.027 | 0.142 ± 0.057 | 0.372 ± 0.076 |
+| Wafers | Count | 'none' flagged | Defects right |
+|---|---|---|---|
+| Validation, lots labeled in part | 3,813 | 0.014 ± 0.012 | 0.751 ± 0.036 |
+| Validation, lots labeled in full | 1,620 | 0.014 ± 0.009 | 0.972 ± 0.006 |
+| Test, all | 118,595 | 0.199 ± 0.032 | 0.415 ± 0.061 |
+| Test, product seen in Training | 90,054 | 0.217 ± 0.029 | 0.423 ± 0.058 |
+| Test, product not in Training | 28,541 | 0.142 ± 0.057 | 0.372 ± 0.076 |
+
+How the lots were labeled:
+
+| | Training lots | Test lots |
+|---|---|---|
+| Lots | 5,809 | 4,953 |
+| Median share of a lot's wafers labeled | 23% | 100% |
+| Lots with every wafer labeled | 15% | 77% |
+| Lots with no 'none' label | 71.5% | 0.3% |
+
+Pattern strength (median score; higher means a clearer pattern):
+
+| Pattern | Score | Training | Test | Test, found by CNN | Test, missed |
+|---|---|---|---|---|---|
+| Center | center (r < 0.3) minus outer (0.3 to 0.9) fail rate | 0.415 | 0.144 | 0.333 ± 0.104 | 0.141 ± 0.000 |
+| Edge-Ring | edge (r >= 0.8) minus inner (r < 0.6) fail rate | 0.262 | 0.232 | 0.294 ± 0.026 | 0.176 ± 0.018 |
 
 SPC over 46,293 lots: the p-chart flags 96.6% of lots, the Laney p' chart 5.1% (sigma_z = 31.3, lot-to-lot spread about 31 times binomial). Of the labeled wafers on Laney-flagged lots, 24% are 'none'.
 <!-- END RESULTS -->
@@ -53,11 +72,22 @@ validation. The confusion matrices (`results/figures/`) show two kinds of
 error on test: many 'none' wafers predicted as a defect, which swamps the
 rare classes, and most real Center, Loc and Scratch wafers missed.
 
-Two likely causes were checked and explain little of the drop (tables in
-the results block): rescoring test as if it had Training's class mix
-barely changes macro-F1, and wafers whose product never occurs in Training
-score about the same as the rest. The cause is still open
-([#3](https://github.com/drewOrc/wafer-defect-classifier/issues/3)).
+What the checks in the results block show:
+
+- Class mix and unseen products explain little: rescoring test with
+  Training's class mix barely moves macro-F1, and wafers of products never
+  seen in Training score about the same as the rest.
+- The two splits were labeled differently: most Training lots have only
+  some wafers labeled, most Test lots have every wafer labeled. On its own
+  this does not reproduce the drop: validation wafers from fully labeled
+  Training lots score as well as the others.
+- Missed defects are weak patterns. Test wafers labeled Center have a much
+  weaker center signature than Training's Center wafers, and the CNN finds
+  the strong ones and misses the weak ones; Edge-Ring shows the same
+  direction, less strongly. The model learned clear cases and misses faint
+  ones.
+- Why a large share of test 'none' wafers is flagged as a defect is still
+  open ([#3](https://github.com/drewOrc/wafer-defect-classifier/issues/3)).
 
 ## Method
 

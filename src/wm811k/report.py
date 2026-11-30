@@ -1,0 +1,123 @@
+"""README results block from results/*.json. `--check` exits 1 when the README is stale."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+from statistics import mean, stdev
+
+from wm811k import CLASSES
+
+BEGIN, END = "<!-- BEGIN RESULTS -->", "<!-- END RESULTS -->"
+
+
+def _load(paths: list[Path]) -> list[dict]:
+    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(paths)]
+
+
+def _ms(values: list[float]) -> str:
+    return f"{mean(values):.3f} ± {stdev(values):.3f}" if len(values) > 1 else f"{values[0]:.3f}"
+
+
+def build(results: Path) -> str:
+    cnn = _load(list((results / "runs").glob("cnn_*_seed*.json")))
+    base = _load(list((results / "runs").glob("baselines_seed*.json")))
+    if not cnn or not base:
+        raise SystemExit(f"no run files under {results / 'runs'}")
+    by_setting: dict[str, list[dict]] = {}
+    for r in cnn:
+        by_setting.setdefault(r["class_weighting"], []).append(r)
+    seeds = sorted({r["seed"] for r in cnn})
+
+    # chosen on validation only, as in docs/methodology.md
+    def val_mean(setting: str) -> float:
+        return mean(r["validation"]["macro_f1_9"] for r in by_setting[setting])
+
+    chosen = max(sorted(by_setting), key=val_mean)
+
+    summary = json.loads((results / "data_summary.json").read_text(encoding="utf-8"))
+    pc = summary["per_class"]
+    n_train = sum(v["train"] for v in pc.values())
+    n_test = sum(v["test"] for v in pc.values())
+    lines = [
+        f"Labeled wafers: {n_train:,} Training, {n_test:,} Test; 'none' is "
+        f"{pc['none']['train'] / n_train:.0%} of Training and {pc['none']['test'] / n_test:.0%} "
+        f"of Test. Mean ± sample std over seeds {', '.join(map(str, seeds))}.",
+        "",
+        "| Model | Validation macro-F1 (9) | Test macro-F1 (9) | Test macro-F1 (8 defects) |",
+        "|---|---|---|---|",
+    ]
+    for name, key in (("Majority class", "majority"), ("Logistic regression", "logreg_32px")):
+        lines.append(
+            f"| {name} | n/a | {_ms([b[key]['macro_f1_9'] for b in base])} "
+            f"| {_ms([b[key]['macro_f1_8_defects'] for b in base])} |"
+        )
+    for setting in sorted(by_setting):
+        rs = by_setting[setting]
+        label = "plain loss" if setting == "none" else "class-weighted loss"
+        mark = " (selected on validation)" if setting == chosen else ""
+        lines.append(
+            f"| WaferCNN, {label}{mark} | {_ms([r['validation']['macro_f1_9'] for r in rs])} "
+            f"| {_ms([r['test']['macro_f1_9'] for r in rs])} "
+            f"| {_ms([r['test']['macro_f1_8_defects'] for r in rs])} |"
+        )
+    rs = by_setting[chosen]
+    lines += [
+        "",
+        "Per-class test F1 of the selected CNN:",
+        "",
+        "| Class | Test wafers | F1 |",
+        "|---|---|---|",
+    ]
+    for c in CLASSES:
+        lines.append(
+            f"| {c} | {rs[0]['test']['per_class'][c]['support']:,} "
+            f"| {_ms([r['test']['per_class'][c]['f1'] for r in rs])} |"
+        )
+    spc_path = results / "spc.json"
+    if spc_path.exists():
+        s = json.loads(spc_path.read_text(encoding="utf-8"))
+        p, lp = s["p_chart"], s["laney_p_chart"]
+        mix = lp["pattern_mix_of_flagged_lots"]
+        lines += [
+            "",
+            f"SPC over {s['lots']:,} lots: the p-chart flags "
+            f"{p['out_of_control_share']:.1%} of lots, the Laney p' chart "
+            f"{lp['out_of_control_share']:.1%} (sigma_z = {lp['sigma_z']:.1f}, lot-to-lot "
+            f"spread about {lp['sigma_z']:.0f} times binomial). Of the labeled wafers on "
+            f"Laney-flagged lots, {mix['none'] / sum(mix.values()):.0%} are 'none'.",
+        ]
+    return "\n".join(lines)
+
+
+def render(readme: str, block: str) -> str:
+    pattern = re.compile(re.escape(BEGIN) + ".*?" + re.escape(END), re.S)
+    if not pattern.search(readme):
+        raise SystemExit(f"README has no {BEGIN} ... {END} markers")
+    return pattern.sub(lambda _: f"{BEGIN}\n{block}\n{END}", readme)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--results", type=Path, default=Path("results"))
+    ap.add_argument("--readme", type=Path, default=Path("README.md"))
+    ap.add_argument("--check", action="store_true")
+    args = ap.parse_args()
+    old = args.readme.read_text(encoding="utf-8")
+    new = render(old, build(args.results))
+    if args.check:
+        if new != old:
+            print("README results block is stale; run `make report`")
+            return 1
+        print("README results block is current")
+        return 0
+    args.readme.write_text(new, encoding="utf-8")
+    print(f"wrote results block to {args.readme}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

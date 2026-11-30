@@ -8,7 +8,8 @@
   fixed seed for Python, NumPy and PyTorch, and a fixed thread count
   (`threads` in the config), so float reductions run in the same order.
   `tests/test_pipeline.py` trains twice on synthetic data and requires a
-  byte-identical results file.
+  byte-identical results file. On the real data, rerunning seed 42
+  (class-weighted) on the same machine gave a byte-identical run file.
 - Result files carry no timestamps or machine names, so a rerun can be
   compared byte for byte.
 
@@ -16,11 +17,12 @@
 
 | Command | Writes |
 |---|---|
-| `make prepare` | `data/wm811k_64.npz`; `results/data_summary.json` (SHA-256, counts) |
+| `make prepare` | `data/wm811k_64.npz`; `results/data_summary.json` (SHA-256, counts). Reads `LSWMD.pkl` or the Kaggle zip without extracting it |
 | `make baselines SEED=n` | `results/runs/baselines_seed{n}.json` |
 | `make train SEED=n WEIGHTING=none\|inv_sqrt` | `results/runs/cnn_{weighting}_seed{n}.json`; `results/figures/confusion_cnn_{weighting}_seed{n}.png` |
 | `make train-all` | the two above for seeds 42, 43, 44 and both settings |
 | `make spc` | `results/spc.json` |
+| `make report` | the results block in `README.md`; `make test` fails while it is stale |
 
 A CNN run file holds the seed, imbalance setting, image size, per-epoch training loss and
 validation macro-F1, and full metrics for validation and test (see
@@ -35,7 +37,6 @@ none needs the dataset.
 
 ## Known limitations
 
-- The pickle allowlist in `src/wm811k/data.py` has not yet been checked
-  against the real file; `make pickle-globals` lists what the file needs.
 - Training on CPU only; deterministic GPU training is not set up.
-- `make prepare` loads the whole pickle into memory.
+- `make prepare` loads the whole pickle into memory (about 30 s).
+- One CNN run takes about 7 minutes on a 10-core Apple CPU.

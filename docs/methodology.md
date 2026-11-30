@@ -33,10 +33,12 @@ Definitions follow Wu, Jang and Chen (2015).
 
 ## Split
 
-The dataset's own Training / Test split. A stratified 10 % of Training,
-drawn with the run's seed, is the validation set. Model selection (best
-epoch, imbalance setting) uses validation only; the test set is scored
-once per run.
+The dataset's own Training / Test split, which shares no lot between the
+two sides (5,809 Training lots, 4,953 Test lots) and has a different
+product mix. Validation follows the same rule: about 10 % of Training,
+chosen as whole lots (`StratifiedGroupKFold`, seeded), so no lot is in both
+training and validation. Model selection (best epoch, imbalance setting)
+uses validation only; the test set is scored once per run.
 
 ## Preprocessing
 

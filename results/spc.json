@@ -1,0 +1,37 @@
+{
+  "lots": 46293,
+  "order": "lot number (no timestamps)",
+  "p_chart": {
+    "pbar": 0.067232,
+    "out_of_control_lots": 44709,
+    "out_of_control_share": 0.965783,
+    "pattern_mix_of_flagged_lots": {
+      "none": 138231,
+      "Center": 4248,
+      "Donut": 550,
+      "Edge-Loc": 5016,
+      "Edge-Ring": 9647,
+      "Loc": 3474,
+      "Near-full": 148,
+      "Random": 862,
+      "Scratch": 1107
+    }
+  },
+  "laney_p_chart": {
+    "pbar": 0.067232,
+    "out_of_control_lots": 2382,
+    "out_of_control_share": 0.051455,
+    "pattern_mix_of_flagged_lots": {
+      "none": 938,
+      "Center": 652,
+      "Donut": 225,
+      "Edge-Loc": 323,
+      "Edge-Ring": 1155,
+      "Loc": 134,
+      "Near-full": 24,
+      "Random": 491,
+      "Scratch": 15
+    },
+    "sigma_z": 31.30514
+  }
+}

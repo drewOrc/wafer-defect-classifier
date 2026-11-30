@@ -1,4 +1,4 @@
-.PHONY: setup lint format test pickle-globals prepare baselines train train-all spc
+.PHONY: setup lint format test pickle-globals prepare baselines train train-all spc report
 
 CONFIG ?= configs/baseline.yaml
 SEED ?= 42
@@ -44,3 +44,7 @@ train-all:
 
 spc:
 	uv run python -m wm811k.spc --config $(CONFIG)
+
+# README results block from results/*.json; `make test` fails while it is stale.
+report:
+	uv run python -m wm811k.report

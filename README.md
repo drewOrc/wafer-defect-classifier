@@ -4,12 +4,47 @@ Compares a small CNN with simple baselines for classifying defect patterns
 on WM-811K wafer maps, and explores lot-level fail-rate analysis with
 p-charts.
 
-**Status:** experiments are in progress.
+## Results
+
+<!-- BEGIN RESULTS -->
+Labeled wafers: 54,355 Training, 118,595 Test; 'none' is 68% of Training and 93% of Test. Mean ± sample std over seeds 42, 43, 44.
+
+| Model | Validation macro-F1 (9) | Test macro-F1 (9) | Test macro-F1 (8 defects) |
+|---|---|---|---|
+| Majority class | n/a | 0.107 ± 0.000 | 0.000 ± 0.000 |
+| Logistic regression | n/a | 0.256 ± 0.002 | 0.187 ± 0.002 |
+| WaferCNN, class-weighted loss | 0.713 ± 0.029 | 0.416 ± 0.032 | 0.354 ± 0.045 |
+| WaferCNN, plain loss (selected on validation) | 0.719 ± 0.035 | 0.406 ± 0.023 | 0.347 ± 0.028 |
+
+Per-class test F1 of the selected CNN:
+
+| Class | Test wafers | F1 |
+|---|---|---|
+| none | 110,701 | 0.880 ± 0.019 |
+| Center | 832 | 0.045 ± 0.012 |
+| Donut | 146 | 0.247 ± 0.119 |
+| Edge-Loc | 2,772 | 0.214 ± 0.082 |
+| Edge-Ring | 1,126 | 0.625 ± 0.126 |
+| Loc | 1,973 | 0.111 ± 0.009 |
+| Near-full | 95 | 0.866 ± 0.012 |
+| Random | 257 | 0.667 ± 0.048 |
+| Scratch | 693 | 0.000 ± 0.000 |
+
+SPC over 46,293 lots: the p-chart flags 96.6% of lots, the Laney p' chart 5.1% (sigma_z = 31.3, lot-to-lot spread about 31 times binomial). Of the labeled wafers on Laney-flagged lots, 24% are 'none'.
+<!-- END RESULTS -->
+
+The CNN beats both baselines, but scores far lower on test than on
+validation. The confusion matrices (`results/figures/`) show two kinds of
+error on test: many 'none' wafers predicted as a defect, which swamps the
+rare classes, and most real Center, Loc and Scratch wafers missed. Test
+lots come from a different product mix than Training; the drop fits that
+shift, but which cause accounts for how much is not measured.
 
 ## Method
 
-- The dataset's own Training / Test split; a seeded, stratified 10 % of
-  Training is held out for validation and used for model selection only.
+- The dataset's own Training / Test split, which shares no lot between
+  sides; validation also holds out whole lots and is the only basis for
+  model selection.
 - Each map resized to 64 x 64 by nearest neighbour, so pixels stay off
   wafer, pass die or fail die.
 - WaferCNN: three conv blocks and global average pooling, about 24k
@@ -23,17 +58,23 @@ Details: [docs/methodology.md](docs/methodology.md).
 
 ## Limitations
 
-WM-811K has no reliable time order, so the p-chart and Laney p' chart are
+Validation and test differ in class mix and product mix, so validation
+scores overstate test scores. WM-811K has no reliable time order, so the p-chart and Laney p' chart are
 an exploratory, lot-level analysis, not real-time process monitoring. See
 [docs/spc-limitations.md](docs/spc-limitations.md).
 
-## Setup
+## Reproduce
 
-Needs [uv](https://docs.astral.sh/uv/).
+Needs [uv](https://docs.astral.sh/uv/) and about 1 GiB of free disk.
+Download the WM-811K zip from Kaggle (see below) and put it at
+`data/LSWMD.pkl.zip`; it is read without extracting.
 
 ```bash
 make setup
-make test
+make prepare     # checks the file's SHA-256 and counts, writes data/wm811k_64.npz
+make train-all   # baselines and CNN, 2 settings x 3 seeds; about 45 min on a 10-core CPU
+make spc
+make report      # regenerates the results block above
 ```
 
 ## Data and license

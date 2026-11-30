@@ -40,8 +40,7 @@ def class_weights(y: np.ndarray, mode: str) -> torch.Tensor:
 def split_train_val(
     y: np.ndarray, lots: np.ndarray, val_fraction: float, seed: int
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Whole lots go to validation, as the official test split shares no lot with Training;
-    a random wafer split put the same lot on both sides and overstated validation F1."""
+    """Whole lots go to validation, as the official test split shares no lot with Training."""
     folds = StratifiedGroupKFold(n_splits=round(1 / val_fraction), shuffle=True, random_state=seed)
     return next(folds.split(np.zeros(len(y)), y, groups=lots))
 

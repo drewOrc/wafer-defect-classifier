@@ -1,0 +1,76 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from wm811k import CLASSES
+from wm811k.report import BEGIN, END, build, main, render
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _metrics(f1: float) -> dict:
+    return {
+        "n": 10,
+        "macro_f1_9": f1,
+        "macro_f1_8_defects": f1 / 2,
+        "per_class": {c: {"f1": f1, "support": 3} for c in CLASSES},
+    }
+
+
+def _write_runs(root: Path) -> None:
+    per_class = {c: {"train": 1, "test": 1} for c in CLASSES}
+    per_class["none"] = {"train": 2, "test": 11}
+    (root / "data_summary.json").parent.mkdir(parents=True, exist_ok=True)
+    (root / "data_summary.json").write_text(json.dumps({"per_class": per_class}))
+    runs = root / "runs"
+    runs.mkdir(parents=True)
+    for seed, (plain, weighted) in zip((42, 43), ((0.5, 0.6), (0.7, 0.6)), strict=True):
+        for setting, val in (("none", plain), ("inv_sqrt", weighted)):
+            (runs / f"cnn_{setting}_seed{seed}.json").write_text(
+                json.dumps(
+                    {
+                        "seed": seed,
+                        "class_weighting": setting,
+                        "validation": _metrics(val),
+                        "test": _metrics(val - 0.1),
+                    }
+                )
+            )
+        (runs / f"baselines_seed{seed}.json").write_text(
+            json.dumps({"seed": seed, "majority": _metrics(0.1), "logreg_32px": _metrics(0.3)})
+        )
+
+
+def test_build_reports_mean_std_and_selects_on_validation(tmp_path):
+    _write_runs(tmp_path)
+    block = build(tmp_path)
+    # plain: val 0.5 and 0.7 (mean 0.6); weighted: 0.6 and 0.6 (mean 0.6) -> tie keeps first
+    assert "| Majority class | n/a | 0.100 ± 0.000 | 0.050 ± 0.000 |" in block
+    assert "| WaferCNN, plain loss | 0.600 ± 0.141 | 0.500 ± 0.141 | 0.250 ± 0.071 |" in block
+    assert block.count("(selected on validation)") == 1
+    assert "'none' is 20% of Training and 58% of Test" in block
+
+
+def test_render_replaces_only_the_marked_block():
+    readme = f"top\n{BEGIN}\nold\n{END}\nbottom\n"
+    assert render(readme, "new") == f"top\n{BEGIN}\nnew\n{END}\nbottom\n"
+    with pytest.raises(SystemExit):
+        render("no markers", "new")
+
+
+def test_committed_readme_matches_committed_results(monkeypatch):
+    if not list((ROOT / "results" / "runs").glob("cnn_*.json")):
+        pytest.skip("no committed results")
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "report",
+            "--results",
+            str(ROOT / "results"),
+            "--readme",
+            str(ROOT / "README.md"),
+            "--check",
+        ],
+    )
+    assert main() == 0

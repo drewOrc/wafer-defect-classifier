@@ -1,0 +1,44 @@
+{
+  "pickle_sha256": "1d04fccb3dd3176b276878b926b20fead7e077c5751e4d353ea9741a5e7b5c65",
+  "total_wafers": 811457,
+  "labeled_wafers": 172950,
+  "lots": 46293,
+  "per_class": {
+    "none": {
+      "train": 36730,
+      "test": 110701
+    },
+    "Center": {
+      "train": 3462,
+      "test": 832
+    },
+    "Donut": {
+      "train": 409,
+      "test": 146
+    },
+    "Edge-Loc": {
+      "train": 2417,
+      "test": 2772
+    },
+    "Edge-Ring": {
+      "train": 8554,
+      "test": 1126
+    },
+    "Loc": {
+      "train": 1620,
+      "test": 1973
+    },
+    "Near-full": {
+      "train": 54,
+      "test": 95
+    },
+    "Random": {
+      "train": 609,
+      "test": 257
+    },
+    "Scratch": {
+      "train": 500,
+      "test": 693
+    }
+  }
+}

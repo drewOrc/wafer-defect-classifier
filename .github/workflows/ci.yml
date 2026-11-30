@@ -49,3 +49,9 @@ jobs:
 
       - name: make test
         run: make test
+
+      - name: Tests without the project installed (plain checkout plus dependencies)
+        # A reviewer's clean environment failed to import wm811k (2026-11-30); this keeps it covered.
+        run: |
+          uv sync --locked --no-install-project
+          uv run --no-sync pytest -q

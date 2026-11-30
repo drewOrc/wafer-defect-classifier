@@ -51,3 +51,5 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Tests import wm811k from src/ even when the project is not installed into the environment.
+pythonpath = ["src", "."]

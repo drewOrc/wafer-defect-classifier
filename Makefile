@@ -1,4 +1,4 @@
-.PHONY: setup lint format test pickle-globals prepare baselines train train-all spc shift report
+.PHONY: setup lint format test pickle-globals prepare baselines train train-all spc shift intervention report
 
 CONFIG ?= configs/baseline.yaml
 SEED ?= 42
@@ -32,7 +32,7 @@ baselines:
 	uv run python -m wm811k.baselines --config $(CONFIG) --seed $(SEED)
 
 train:
-	uv run python -m wm811k.train --config $(CONFIG) --seed $(SEED) $(if $(WEIGHTING),--weighting $(WEIGHTING),)
+	uv run python -m wm811k.train --config $(CONFIG) --seed $(SEED) $(if $(WEIGHTING),--weighting $(WEIGHTING),) $(if $(EXTRA),--extra-none $(EXTRA),)
 
 # Both imbalance settings, three seeds, plus baselines.
 train-all:
@@ -48,6 +48,14 @@ spc:
 # Validation-to-test drop: class mix and unseen products (needs data/predictions from make train).
 shift:
 	uv run python -m wm811k.shift --config $(CONFIG) --weighting none
+
+# Product-coverage intervention: extra 'none' from unlabeled Training-lot wafers, and an
+# oversampling control with the same count; plain loss, three seeds each. About 1.6 h on CPU.
+intervention:
+	set -e; for extra in unlabeled oversample; do \
+		for s in $(SEEDS); do $(MAKE) train SEED=$$s WEIGHTING=none EXTRA=$$extra; done; \
+		uv run python -m wm811k.shift --config $(CONFIG) --weighting none --extra-none $$extra; \
+	done
 
 # README results block from results/*.json; `make test` fails while it is stale.
 report:

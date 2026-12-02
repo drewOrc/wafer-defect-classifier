@@ -102,8 +102,44 @@ def shift_lines(sh: dict) -> list[str]:
     return out
 
 
+ARMS = (
+    ("Labeled wafers only", "shift.json"),
+    ("+ unlabeled wafers of Training lots as 'none'", "shift_unlabeled.json"),
+    ("+ the same number of Training 'none' drawn again (control)", "shift_oversample.json"),
+)
+
+
+def intervention_lines(results: Path) -> list[str]:
+    if not all((results / f).exists() for _, f in ARMS):
+        return []
+    out = [
+        "",
+        "Intervention on product coverage (WaferCNN, plain loss; 'none' flagged and defects "
+        "right as above):",
+        "",
+        "| Training data | Extra 'none' (mean) | Validation macro-F1 | Test macro-F1 "
+        "| 'none' flagged | 'none' flagged, products seen only as defects | Defects right |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    defect_only = "in Training as defect wafers only"
+    for label, f in ARMS:
+        runs = json.loads((results / f).read_text(encoding="utf-8"))["per_seed"]
+        extra = mean(r["extra_none_wafers"] for r in runs)
+        out.append(
+            f"| {label} | {extra:,.0f} "
+            f"| {_ms([r['validation_macro_f1_9'] for r in runs])} "
+            f"| {_ms([r['test_macro_f1_9'] for r in runs])} "
+            f"| {_ms([r['test_all']['none_false_alarm'] for r in runs])} "
+            f"| {_ms([r['test_by_none_coverage'][defect_only]['none_false_alarm'] for r in runs])} "
+            f"| {_ms([r['test_all']['defect_recall'] for r in runs])} |"
+        )
+    return out
+
+
 def build(results: Path) -> str:
-    cnn = _load(list((results / "runs").glob("cnn_*_seed*.json")))
+    # intervention runs carry extra_none and are reported in their own table
+    cnn_files = list((results / "runs").glob("cnn_*_seed*.json"))
+    cnn = [r for r in _load(cnn_files) if "extra_none" not in r]
     base = _load(list((results / "runs").glob("baselines_seed*.json")))
     if not cnn or not base:
         raise SystemExit(f"no run files under {results / 'runs'}")
@@ -160,6 +196,7 @@ def build(results: Path) -> str:
     shift_path = results / "shift.json"
     if shift_path.exists():
         lines += shift_lines(json.loads(shift_path.read_text(encoding="utf-8")))
+    lines += intervention_lines(results)
     spc_path = results / "spc.json"
     if spc_path.exists():
         s = json.loads(spc_path.read_text(encoding="utf-8"))

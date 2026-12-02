@@ -1,0 +1,303 @@
+{
+  "weighting": "none",
+  "extra_none": "oversample",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "product_proxy": "dies per wafer",
+  "test_wafers_with_seen_product": 0.759341,
+  "labeling": {
+    "training": {
+      "lots": 5809,
+      "median_share_of_wafers_labeled": 0.230769,
+      "fully_labeled_lots": 0.14753,
+      "lots_without_none_label": 0.715269
+    },
+    "test": {
+      "lots": 4953,
+      "median_share_of_wafers_labeled": 1.0,
+      "fully_labeled_lots": 0.772865,
+      "lots_without_none_label": 0.00323
+    }
+  },
+  "training_none_products": {
+    "products": 132,
+    "products_with_1000_or_more": 4,
+    "share_of_none_in_those": 0.660931,
+    "share_of_defects_from_products_without_none": 0.700369
+  },
+  "test_none_by_coverage": {
+    "product not in Training": 27299,
+    "in Training as defect wafers only": 39508,
+    "in Training with 1 to 999 'none' wafers": 27531,
+    "in Training with 1,000 or more 'none' wafers": 16363
+  },
+  "pattern_strength": {
+    "Center": {
+      "score": "center (r < 0.3) minus outer (0.3 to 0.9) fail rate",
+      "training_median": 0.415038,
+      "test_median": 0.143675
+    },
+    "Edge-Ring": {
+      "score": "edge (r >= 0.8) minus inner (r < 0.6) fail rate",
+      "training_median": 0.261625,
+      "test_median": 0.232013
+    }
+  },
+  "per_seed": [
+    {
+      "seed": 42,
+      "extra_none_wafers": 59835,
+      "validation_macro_f1_9": 0.731835,
+      "test_macro_f1_9": 0.334768,
+      "test_macro_f1_9_training_class_mix": 0.428057,
+      "test_seen_product": {
+        "wafers": 90054,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.328611,
+        "none_false_alarm": 0.688029,
+        "defect_recall": 0.461064
+      },
+      "test_unseen_product": {
+        "wafers": 28541,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.377681,
+        "none_false_alarm": 0.635884,
+        "defect_recall": 0.430757
+      },
+      "test_by_none_coverage": {
+        "product not in Training": {
+          "wafers": 28541,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.377681,
+          "none_false_alarm": 0.635884,
+          "defect_recall": 0.430757
+        },
+        "in Training as defect wafers only": {
+          "wafers": 43037,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.291245,
+          "none_false_alarm": 0.881011,
+          "defect_recall": 0.438651
+        },
+        "in Training with 1 to 999 'none' wafers": {
+          "wafers": 29450,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.318691,
+          "none_false_alarm": 0.811848,
+          "defect_recall": 0.560709
+        },
+        "in Training with 1,000 or more 'none' wafers": {
+          "wafers": 17567,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.425349,
+          "none_false_alarm": 0.013751,
+          "defect_recall": 0.36794
+        }
+      },
+      "validation_fully_labeled_lots": {
+        "wafers": 1620,
+        "classes_present": 8,
+        "macro_f1_present_classes": 0.768739,
+        "none_false_alarm": 0.078143,
+        "defect_recall": 0.983718
+      },
+      "validation_partly_labeled_lots": {
+        "wafers": 3813,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.715736,
+        "none_false_alarm": 0.030499,
+        "defect_recall": 0.777778
+      },
+      "test_all": {
+        "wafers": 118595,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.334768,
+        "none_false_alarm": 0.67517,
+        "defect_recall": 0.456296
+      },
+      "test_strength_found_vs_missed": {
+        "Center": {
+          "found": 133,
+          "found_median": 0.185614,
+          "missed_median": 0.135572
+        },
+        "Edge-Ring": {
+          "found": 1046,
+          "found_median": 0.242407,
+          "missed_median": 0.114398
+        }
+      }
+    },
+    {
+      "seed": 43,
+      "extra_none_wafers": 60129,
+      "validation_macro_f1_9": 0.730376,
+      "test_macro_f1_9": 0.366176,
+      "test_macro_f1_9_training_class_mix": 0.364272,
+      "test_seen_product": {
+        "wafers": 90054,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.359178,
+        "none_false_alarm": 0.27895,
+        "defect_recall": 0.460162
+      },
+      "test_unseen_product": {
+        "wafers": 28541,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.395203,
+        "none_false_alarm": 0.076267,
+        "defect_recall": 0.433977
+      },
+      "test_by_none_coverage": {
+        "product not in Training": {
+          "wafers": 28541,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.395203,
+          "none_false_alarm": 0.076267,
+          "defect_recall": 0.433977
+        },
+        "in Training as defect wafers only": {
+          "wafers": 43037,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.381084,
+          "none_false_alarm": 0.350638,
+          "defect_recall": 0.474072
+        },
+        "in Training with 1 to 999 'none' wafers": {
+          "wafers": 29450,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.306951,
+          "none_false_alarm": 0.336421,
+          "defect_recall": 0.477853
+        },
+        "in Training with 1,000 or more 'none' wafers": {
+          "wafers": 17567,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.456088,
+          "none_false_alarm": 0.009167,
+          "defect_recall": 0.391196
+        }
+      },
+      "validation_fully_labeled_lots": {
+        "wafers": 1576,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.737637,
+        "none_false_alarm": 0.003315,
+        "defect_recall": 0.980626
+      },
+      "validation_partly_labeled_lots": {
+        "wafers": 3862,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.723685,
+        "none_false_alarm": 0.01443,
+        "defect_recall": 0.765138
+      },
+      "test_all": {
+        "wafers": 118595,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.366176,
+        "none_false_alarm": 0.228968,
+        "defect_recall": 0.456043
+      },
+      "test_strength_found_vs_missed": {
+        "Center": {
+          "found": 20,
+          "found_median": 0.174638,
+          "missed_median": 0.143218
+        },
+        "Edge-Ring": {
+          "found": 548,
+          "found_median": 0.303991,
+          "missed_median": 0.178375
+        }
+      }
+    },
+    {
+      "seed": 44,
+      "extra_none_wafers": 59908,
+      "validation_macro_f1_9": 0.698979,
+      "test_macro_f1_9": 0.380963,
+      "test_macro_f1_9_training_class_mix": 0.355762,
+      "test_seen_product": {
+        "wafers": 90054,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.379925,
+        "none_false_alarm": 8.4e-05,
+        "defect_recall": 0.156494
+      },
+      "test_unseen_product": {
+        "wafers": 28541,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.378976,
+        "none_false_alarm": 3.7e-05,
+        "defect_recall": 0.13285
+      },
+      "test_by_none_coverage": {
+        "product not in Training": {
+          "wafers": 28541,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.378976,
+          "none_false_alarm": 3.7e-05,
+          "defect_recall": 0.13285
+        },
+        "in Training as defect wafers only": {
+          "wafers": 43037,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.416194,
+          "none_false_alarm": 0.000101,
+          "defect_recall": 0.185038
+        },
+        "in Training with 1 to 999 'none' wafers": {
+          "wafers": 29450,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.348428,
+          "none_false_alarm": 7.3e-05,
+          "defect_recall": 0.116206
+        },
+        "in Training with 1,000 or more 'none' wafers": {
+          "wafers": 17567,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.324044,
+          "none_false_alarm": 6.1e-05,
+          "defect_recall": 0.137043
+        }
+      },
+      "validation_fully_labeled_lots": {
+        "wafers": 1556,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.649255,
+        "none_false_alarm": 0.0,
+        "defect_recall": 0.90597
+      },
+      "validation_partly_labeled_lots": {
+        "wafers": 3888,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.668048,
+        "none_false_alarm": 0.0,
+        "defect_recall": 0.573921
+      },
+      "test_all": {
+        "wafers": 118595,
+        "classes_present": 9,
+        "macro_f1_present_classes": 0.380963,
+        "none_false_alarm": 7.2e-05,
+        "defect_recall": 0.152774
+      },
+      "test_strength_found_vs_missed": {
+        "Center": {
+          "found": 7,
+          "found_median": 0.611828,
+          "missed_median": 0.142251
+        },
+        "Edge-Ring": {
+          "found": 308,
+          "found_median": 0.334783,
+          "missed_median": 0.198428
+        }
+      }
+    }
+  ]
+}

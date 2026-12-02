@@ -99,11 +99,39 @@ def fit(
     return model, history
 
 
-def predictions_path(cfg: Config, weighting: str, seed: int) -> Path:
-    return cfg.arrays_path.parent / "predictions" / f"cnn_{weighting}_seed{seed}.npz"
+EXTRA_NONE = ("none", "unlabeled", "oversample")
 
 
-def run(cfg: Config, seed: int, weighting: str) -> dict[str, Any]:
+def run_name(weighting: str, seed: int, extra_none: str = "none") -> str:
+    suffix = "" if extra_none == "none" else f"_{extra_none}"
+    return f"cnn_{weighting}{suffix}_seed{seed}"
+
+
+def predictions_path(cfg: Config, weighting: str, seed: int, extra_none: str = "none") -> Path:
+    return cfg.arrays_path.parent / "predictions" / f"{run_name(weighting, seed, extra_none)}.npz"
+
+
+def extra_none_maps(
+    a: dict[str, np.ndarray], tr: np.ndarray, extra_none: str, seed: int
+) -> np.ndarray:
+    """Maps added to training as 'none' (the intervention on product coverage).
+
+    unlabeled: unlabeled wafers from the lots used for training (never validation lots).
+    oversample: the same number of Training 'none' wafers drawn again with replacement, a
+    control that raises the 'none' share without covering new products.
+    """
+    if extra_none == "none":
+        return np.empty((0, *a["X"].shape[1:]), np.uint8)
+    train_lots = np.unique(labeled_lots(a)[tr])
+    keep = np.isin(a["w_lot"][a["u_row"]], train_lots)
+    if extra_none == "unlabeled":
+        return a["U"][keep]
+    pool = tr[a["y"][tr] == 0]
+    pick = np.random.default_rng(seed).choice(pool, size=int(keep.sum()), replace=True)
+    return a["X"][pick]
+
+
+def run(cfg: Config, seed: int, weighting: str, extra_none: str = "none") -> dict[str, Any]:
     set_determinism(seed, cfg.threads)
     a = load_arrays(cfg.arrays_path)
     x, y, is_test = a["X"], a["y"], a["is_test"]
@@ -111,9 +139,10 @@ def run(cfg: Config, seed: int, weighting: str) -> dict[str, Any]:
     lots = labeled_lots(a)
     tr, va = split_train_val(y[train_idx], lots[train_idx], cfg.val_fraction, seed)
     tr, va = train_idx[tr], train_idx[va]
+    extra = extra_none_maps(a, tr, extra_none, seed)
     model, history = fit(
-        x[tr],
-        y[tr],
+        np.concatenate([x[tr], extra]) if len(extra) else x[tr],
+        np.concatenate([y[tr], np.zeros(len(extra), y.dtype)]) if len(extra) else y[tr],
         x[va],
         y[va],
         epochs=cfg.epochs,
@@ -129,17 +158,20 @@ def run(cfg: Config, seed: int, weighting: str) -> dict[str, Any]:
         "model": "WaferCNN",
         "seed": seed,
         "class_weighting": weighting,
+        # only on intervention runs, so baseline run files stay byte-identical
+        **({"extra_none": extra_none, "extra_none_wafers": len(extra)} if len(extra) else {}),
         "image_size": cfg.image_size,
         "history": history,
         "validation": summarize(y[va], val_pred),
         "test": summarize(y[test_idx], test_pred),
     }
-    out = cfg.results_dir / "runs" / f"cnn_{weighting}_seed{seed}.json"
+    name = run_name(weighting, seed, extra_none)
+    out = cfg.results_dir / "runs" / f"{name}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     # Per-wafer predictions for the shift analysis (test in test order; validation with its
     # labeled-wafer indices). Derived from the data, so they stay next to it, outside git.
-    pred_path = predictions_path(cfg, weighting, seed)
+    pred_path = predictions_path(cfg, weighting, seed, extra_none)
     pred_path.parent.mkdir(parents=True, exist_ok=True)
     np.savez(
         pred_path,
@@ -149,8 +181,9 @@ def run(cfg: Config, seed: int, weighting: str) -> dict[str, Any]:
     )
     plot_confusion(
         result["test"]["confusion"],
-        f"CNN ({weighting}), seed {seed}, test",
-        cfg.results_dir / "figures" / f"confusion_cnn_{weighting}_seed{seed}.png",
+        f"CNN ({weighting}{'' if extra_none == 'none' else ', extra none: ' + extra_none}), "
+        f"seed {seed}, test",
+        cfg.results_dir / "figures" / f"confusion_{name}.png",
     )
     return result
 
@@ -160,11 +193,12 @@ def main() -> None:
     ap.add_argument("--config", type=Path, required=True)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--weighting", choices=["none", "inv_sqrt"])
+    ap.add_argument("--extra-none", choices=EXTRA_NONE, default="none")
     args = ap.parse_args()
     cfg = load_config(args.config)
-    r = run(cfg, args.seed, args.weighting or cfg.class_weighting)
+    r = run(cfg, args.seed, args.weighting or cfg.class_weighting, args.extra_none)
     print(
-        f"seed {args.seed} {r['class_weighting']}: val macro-F1 "
+        f"seed {args.seed} {r['class_weighting']} extra-none={args.extra_none}: val macro-F1 "
         f"{r['validation']['macro_f1_9']:.4f}, test macro-F1 {r['test']['macro_f1_9']:.4f}"
     )
 

@@ -94,6 +94,25 @@ per-wafer test predictions that `make train` saves under `data/predictions/`:
   circle). Medians are compared between Training and Test, and between
   test wafers the CNN finds and misses.
 
+## Intervention on product coverage
+
+If the CNN uses the product as a label shortcut, giving it 'none' examples
+on the products Training only shows as defects should cut the false
+alarms there. `make intervention` trains the plain-loss CNN on three seeds
+with two kinds of extra 'none' wafers, everything else unchanged
+(validation split, epochs, model selection on validation):
+
+- Unlabeled: the unlabeled wafers of the lots used for training (never of
+  validation lots), labeled 'none'. Training lots were mostly labeled in
+  part, so most of these wafers were not picked as defects, but some may
+  carry a pattern; this adds label noise.
+- Oversample (control): the same number of Training 'none' wafers drawn
+  again with replacement. This raises the 'none' share by the same amount
+  without covering new products.
+
+The difference between the two isolates product coverage from the change
+in class mix.
+
 ## SPC
 
 For each lot, n is the number of dies on its wafers and d the number of

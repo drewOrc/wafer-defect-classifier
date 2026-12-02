@@ -120,11 +120,19 @@ def build_arrays(df: pd.DataFrame, size: int) -> dict[str, np.ndarray]:
         w_test[i] = first_label(split) == "Test"
         images.append(resize_nearest(wafer, size))
     labeled = w_label >= 0
+    w_lot = df["lotName"].astype(str).to_numpy(dtype=str)
+    # Unlabeled wafers in lots whose labeled wafers are Training: candidates for extra 'none'
+    # (Training lots were mostly labeled in part, so most of these were not picked as defects).
+    training_lots = np.unique(w_lot[labeled & ~w_test])
+    extra_rows = np.flatnonzero(~labeled & np.isin(w_lot, training_lots))
+    extra = [resize_nearest(np.asarray(df["waferMap"].iloc[i]), size) for i in extra_rows]
     return {
+        "U": np.stack(extra) if extra else np.empty((0, size, size), np.uint8),
+        "u_row": extra_rows.astype(np.int64),
         "X": np.stack(images) if images else np.empty((0, size, size), np.uint8),
         "y": w_label[labeled].astype(np.int64),
         "is_test": w_test[labeled],
-        "w_lot": df["lotName"].astype(str).to_numpy(dtype=str),
+        "w_lot": w_lot,
         "w_dies": w_dies,
         "w_fail": w_fail,
         "w_label": w_label,

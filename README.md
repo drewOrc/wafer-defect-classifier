@@ -68,6 +68,14 @@ Pattern strength (median score; higher means a clearer pattern):
 | Center | center (r < 0.3) minus outer (0.3 to 0.9) fail rate | 0.415 | 0.144 | 0.333 ± 0.104 | 0.141 ± 0.000 |
 | Edge-Ring | edge (r >= 0.8) minus inner (r < 0.6) fail rate | 0.262 | 0.232 | 0.294 ± 0.026 | 0.176 ± 0.018 |
 
+Intervention on product coverage (WaferCNN, plain loss; 'none' flagged and defects right as above):
+
+| Training data | Extra 'none' (mean) | Validation macro-F1 | Test macro-F1 | 'none' flagged | 'none' flagged, products seen only as defects | Defects right |
+|---|---|---|---|---|---|---|
+| Labeled wafers only | 0 | 0.719 ± 0.035 | 0.406 ± 0.023 | 0.199 ± 0.032 | 0.270 ± 0.080 | 0.415 ± 0.061 |
+| + unlabeled wafers of Training lots as 'none' | 59,957 | 0.528 ± 0.041 | 0.306 ± 0.019 | 0.004 ± 0.004 | 0.006 ± 0.007 | 0.151 ± 0.031 |
+| + the same number of Training 'none' drawn again (control) | 59,957 | 0.720 ± 0.019 | 0.361 ± 0.024 | 0.301 ± 0.343 | 0.411 ± 0.444 | 0.355 ± 0.175 |
+
 SPC over 46,293 lots: the p-chart flags 96.6% of lots, the Laney p' chart 5.1% (sigma_z = 31.3, lot-to-lot spread about 31 times binomial). Of the labeled wafers on Laney-flagged lots, 24% are 'none'.
 <!-- END RESULTS -->
 
@@ -97,9 +105,23 @@ What the checks in the results block show:
   the strong ones and misses the weak ones; Edge-Ring shows the same
   direction, less strongly.
 
-These are measured associations across three seeds, not yet an
-intervention: retraining with 'none' wafers balanced across products would
-test the product explanation directly
+The intervention table tests the product explanation by retraining, and
+does not confirm it:
+
+- Adding the unlabeled wafers of Training lots as 'none' removes the false
+  alarms, but on every product group alike, including products Training
+  never saw, and the CNN then misses most real defects. That is a general
+  shift toward predicting 'none', not a fix specific to the products that
+  lacked 'none' examples. Validation drops too, so some of those unlabeled
+  wafers likely carry a pattern.
+- The control (the same number of existing 'none' wafers drawn again)
+  leaves validation unchanged and swings widely between seeds on test: one
+  seed flags almost every 'none' wafer on poorly covered products, another
+  flags none.
+
+So the false alarms track product coverage, but these runs cannot tell a
+product shortcut apart from a shift in the decision threshold. Comparing
+the arms at the same defect recall would separate the two
 ([#3](https://github.com/drewOrc/wafer-defect-classifier/issues/3)).
 
 ## Method

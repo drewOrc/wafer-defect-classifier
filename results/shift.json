@@ -48,6 +48,7 @@
   "per_seed": [
     {
       "seed": 42,
+      "extra_none_wafers": 0,
       "validation_macro_f1_9": 0.731538,
       "test_macro_f1_9": 0.411915,
       "test_macro_f1_9_training_class_mix": 0.420018,
@@ -131,6 +132,7 @@
     },
     {
       "seed": 43,
+      "extra_none_wafers": 0,
       "validation_macro_f1_9": 0.679428,
       "test_macro_f1_9": 0.381004,
       "test_macro_f1_9_training_class_mix": 0.366984,
@@ -214,6 +216,7 @@
     },
     {
       "seed": 44,
+      "extra_none_wafers": 0,
       "validation_macro_f1_9": 0.746248,
       "test_macro_f1_9": 0.425567,
       "test_macro_f1_9_training_class_mix": 0.446737,

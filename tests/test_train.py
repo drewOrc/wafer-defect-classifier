@@ -2,7 +2,14 @@ import numpy as np
 import pytest
 import torch
 
-from wm811k.train import class_weights, fit, predict, set_determinism, split_train_val
+from wm811k.train import (
+    class_weights,
+    extra_none_maps,
+    fit,
+    predict,
+    set_determinism,
+    split_train_val,
+)
 
 
 def _synthetic(n: int, seed: int):
@@ -67,3 +74,32 @@ def test_split_keeps_each_lot_on_one_side_and_is_seeded():
     np.testing.assert_array_equal(va1, va2)
     assert not set(lots[tr1]) & set(lots[va1])
     assert np.sum(y[va1] == 1) > 0 and 10 <= len(va1) <= 30
+
+
+def _arrays_with_unlabeled():
+    # labeled wafers: lots a, a, b (b is the validation lot); unlabeled: one in a, two in b
+    x = np.stack([np.full((2, 2), v, np.uint8) for v in (1, 2, 1)])
+    return {
+        "X": x,
+        "y": np.array([0, 4, 0]),
+        "w_lot": np.array(["a", "a", "b", "a", "b", "b"]),
+        "w_label": np.array([0, 4, 0, -1, -1, -1]),
+        "U": np.stack([np.full((2, 2), 9, np.uint8)] * 3),
+        "u_row": np.array([3, 4, 5]),
+    }
+
+
+def test_unlabeled_extra_comes_only_from_training_lots():
+    a = _arrays_with_unlabeled()
+    tr = np.array([0, 1])  # lot a only; lot b is validation
+    extra = extra_none_maps(a, tr, "unlabeled", 42)
+    assert extra.shape == (1, 2, 2) and (extra == 9).all()
+    assert extra_none_maps(a, tr, "none", 42).shape == (0, 2, 2)
+
+
+def test_oversample_control_matches_count_and_draws_only_training_none():
+    a = _arrays_with_unlabeled()
+    tr = np.array([0, 1])
+    extra = extra_none_maps(a, tr, "oversample", 42)
+    assert len(extra) == len(extra_none_maps(a, tr, "unlabeled", 42))
+    assert (extra == a["X"][0]).all()  # wafer 0 is the only Training 'none'

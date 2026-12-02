@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from wm811k import CLASSES
-from wm811k.report import BEGIN, END, build, main, render
+from wm811k.report import BEGIN, END, build, intervention_lines, main, render
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -135,3 +135,36 @@ def test_shift_section_reports_groups_labeling_and_strength(tmp_path):
     assert "66% of them from just 1; 70% of Training's defect wafers" in block
     assert "| Lots with no 'none' label | 70.0% | 0.3% |" in block
     assert "| Center | s | 0.420 | 0.140 | 0.400 ± 0.000 | 0.100 ± 0.000 |" in block
+
+
+def test_intervention_runs_are_left_out_of_the_main_table_and_compared_on_their_own(tmp_path):
+    _write_runs(tmp_path)
+    extra_run = {
+        "seed": 42,
+        "class_weighting": "none",
+        "extra_none": "unlabeled",
+        "validation": _metrics(0.99),
+        "test": _metrics(0.99),
+    }
+    (tmp_path / "runs" / "cnn_none_unlabeled_seed42.json").write_text(json.dumps(extra_run))
+    block = build(tmp_path)
+    assert "0.990" not in block.split("Per-class")[0]  # main table unchanged
+    assert intervention_lines(tmp_path) == []  # needs all three shift files
+    g = {"none_false_alarm": 0.2, "defect_recall": 0.4}
+    for f, extra in (
+        ("shift.json", 0),
+        ("shift_unlabeled.json", 100),
+        ("shift_oversample.json", 100),
+    ):
+        row = {
+            "extra_none_wafers": extra,
+            "validation_macro_f1_9": 0.7,
+            "test_macro_f1_9": 0.4,
+            "test_all": g,
+            "test_by_none_coverage": {"in Training as defect wafers only": g},
+        }
+        (tmp_path / f).write_text(json.dumps({"per_seed": [row, row]}))
+    lines = intervention_lines(tmp_path)
+    assert any(
+        line.startswith("| + unlabeled wafers of Training lots as 'none' | 100 |") for line in lines
+    )

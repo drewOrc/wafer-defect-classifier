@@ -140,3 +140,12 @@ def test_zip_with_extra_members_is_refused(tmp_path):
         z.writestr("other.py", b"")
     with pytest.raises(ValueError, match="one .pkl member"):
         safe_load_pickle(zipped)
+
+
+def test_unlabeled_wafers_are_kept_only_for_training_lots():
+    df = _frame()  # row 2 is unlabeled and sits in lot2, which has no labeled wafer
+    extra = df.iloc[[2]].copy()
+    extra["lotName"] = "lot1"  # lot1 holds a Training wafer (row 0)
+    a = build_arrays(pd.concat([df, extra], ignore_index=True), 4)
+    assert a["u_row"].tolist() == [3]
+    assert a["U"].shape == (1, 4, 4)

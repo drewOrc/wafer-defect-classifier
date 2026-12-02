@@ -12,7 +12,7 @@ import numpy as np
 from wm811k import CLASSES
 from wm811k.config import Config, load_config
 from wm811k.data import load_arrays
-from wm811k.train import predictions_path
+from wm811k.train import EXTRA_NONE, predictions_path, run_name
 
 SEEDS = (42, 43, 44)
 
@@ -140,7 +140,9 @@ def _median(values: np.ndarray) -> float | None:
     return round(float(np.median(values)), 6) if len(values) else None
 
 
-def run(cfg: Config, weighting: str, seeds: tuple[int, ...] = SEEDS) -> dict[str, Any]:
+def run(
+    cfg: Config, weighting: str, seeds: tuple[int, ...] = SEEDS, extra_none: str = "none"
+) -> dict[str, Any]:
     a = load_arrays(cfg.arrays_path)
     y, is_test = a["y"], a["is_test"]
     dies = a["w_dies"][a["w_label"] >= 0]
@@ -155,6 +157,7 @@ def run(cfg: Config, weighting: str, seeds: tuple[int, ...] = SEEDS) -> dict[str
     tr_none_prods, tr_none_n = np.unique(dies[~is_test & (y == 0)], return_counts=True)
     out: dict[str, Any] = {
         "weighting": weighting,
+        **({"extra_none": extra_none} if extra_none != "none" else {}),
         "seeds": list(seeds),
         "product_proxy": "dies per wafer",
         "test_wafers_with_seen_product": round(float(seen.mean()), 6),
@@ -185,9 +188,9 @@ def run(cfg: Config, weighting: str, seeds: tuple[int, ...] = SEEDS) -> dict[str
             "test_median": _median(strength[pattern]),
         }
     for seed in seeds:
-        run_file = cfg.results_dir / "runs" / f"cnn_{weighting}_seed{seed}.json"
+        run_file = cfg.results_dir / "runs" / f"{run_name(weighting, seed, extra_none)}.json"
         r = json.loads(run_file.read_text(encoding="utf-8"))
-        with np.load(predictions_path(cfg, weighting, seed), allow_pickle=False) as f:
+        with np.load(predictions_path(cfg, weighting, seed, extra_none), allow_pickle=False) as f:
             pred = f["test"].astype(np.int64)
             va, val_pred = f["val_index"], f["val"].astype(np.int64)
         if len(pred) != len(y_test):
@@ -195,6 +198,7 @@ def run(cfg: Config, weighting: str, seeds: tuple[int, ...] = SEEDS) -> dict[str
         out["per_seed"].append(
             {
                 "seed": seed,
+                "extra_none_wafers": r.get("extra_none_wafers", 0),
                 "validation_macro_f1_9": r["validation"]["macro_f1_9"],
                 "test_macro_f1_9": r["test"]["macro_f1_9"],
                 "test_macro_f1_9_training_class_mix": round(
@@ -229,10 +233,12 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", type=Path, required=True)
     ap.add_argument("--weighting", choices=["none", "inv_sqrt"], default="none")
+    ap.add_argument("--extra-none", choices=EXTRA_NONE, default="none")
     args = ap.parse_args()
     cfg = load_config(args.config)
-    result = run(cfg, args.weighting)
-    path = cfg.results_dir / "shift.json"
+    result = run(cfg, args.weighting, extra_none=args.extra_none)
+    suffix = "" if args.extra_none == "none" else f"_{args.extra_none}"
+    path = cfg.results_dir / f"shift{suffix}.json"
     path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(f"wrote {path}")
 

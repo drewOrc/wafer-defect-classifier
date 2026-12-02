@@ -168,3 +168,18 @@ def test_intervention_runs_are_left_out_of_the_main_table_and_compared_on_their_
     assert any(
         line.startswith("| + unlabeled wafers of Training lots as 'none' | 100 |") for line in lines
     )
+    assert not any("matched operating point" in line for line in lines)  # old runs: no P(none)
+    for f, flagged in (
+        ("shift.json", 0.3),
+        ("shift_unlabeled.json", 0.1),
+        ("shift_oversample.json", 0.2),
+    ):
+        sh = json.loads((tmp_path / f).read_text())
+        sh["matched_detection"] = 0.8
+        for r in sh["per_seed"]:
+            r["test_none_flagged_at_matched_detection"] = {"all": flagged, "x": flagged}
+        (tmp_path / f).write_text(json.dumps(sh))
+    lines = intervention_lines(tmp_path)
+    assert "| Training data | Test, all | Test, x |" in lines
+    row = "| + unlabeled wafers of Training lots as 'none' | 0.100 ± 0.000 | 0.100 ± 0.000 |"
+    assert row in lines

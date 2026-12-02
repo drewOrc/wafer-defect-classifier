@@ -113,6 +113,14 @@ with two kinds of extra 'none' wafers, everything else unchanged
 The difference between the two isolates product coverage from the change
 in class mix.
 
+Extra 'none' wafers also move the decision threshold, which lowers false
+alarms everywhere at the cost of missed defects. To separate that from a
+real change in ranking, `make train` saves each test wafer's softmax
+probability of 'none', and `make shift` also compares the arms at a matched
+operating point: one threshold per run on P('none'), set so it flags 80% of
+test defect wafers as some defect, then the share of true 'none' wafers
+flagged in each product group.
+
 ## SPC
 
 For each lot, n is the number of dies on its wafers and d the number of

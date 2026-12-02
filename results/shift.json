@@ -5,6 +5,7 @@
     43,
     44
   ],
+  "matched_detection": 0.8,
   "product_proxy": "dies per wafer",
   "test_wafers_with_seen_product": 0.759341,
   "labeling": {
@@ -47,6 +48,13 @@
   },
   "per_seed": [
     {
+      "test_none_flagged_at_matched_detection": {
+        "all": 0.357169,
+        "product not in Training": 0.236749,
+        "in Training as defect wafers only": 0.504227,
+        "in Training with 1 to 999 'none' wafers": 0.475646,
+        "in Training with 1,000 or more 'none' wafers": 0.003667
+      },
       "seed": 42,
       "extra_none_wafers": 0,
       "validation_macro_f1_9": 0.731538,
@@ -131,6 +139,13 @@
       }
     },
     {
+      "test_none_flagged_at_matched_detection": {
+        "all": 0.266375,
+        "product not in Training": 0.137514,
+        "in Training as defect wafers only": 0.3211,
+        "in Training with 1 to 999 'none' wafers": 0.466892,
+        "in Training with 1,000 or more 'none' wafers": 0.011856
+      },
       "seed": 43,
       "extra_none_wafers": 0,
       "validation_macro_f1_9": 0.679428,
@@ -215,6 +230,13 @@
       }
     },
     {
+      "test_none_flagged_at_matched_detection": {
+        "all": 0.30577,
+        "product not in Training": 0.281109,
+        "in Training as defect wafers only": 0.412878,
+        "in Training with 1 to 999 'none' wafers": 0.355999,
+        "in Training with 1,000 or more 'none' wafers": 0.003789
+      },
       "seed": 44,
       "extra_none_wafers": 0,
       "validation_macro_f1_9": 0.746248,

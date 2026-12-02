@@ -133,6 +133,24 @@ def intervention_lines(results: Path) -> list[str]:
             f"| {_ms([r['test_by_none_coverage'][defect_only]['none_false_alarm'] for r in runs])} "
             f"| {_ms([r['test_all']['defect_recall'] for r in runs])} |"
         )
+    key = "test_none_flagged_at_matched_detection"
+    arms = [(label, json.loads((results / f).read_text(encoding="utf-8"))) for label, f in ARMS]
+    if not all(key in r for _, sh in arms for r in sh["per_seed"]):
+        return out
+    groups = list(arms[0][1]["per_seed"][0][key])
+    detection = arms[0][1]["matched_detection"]
+    out += [
+        "",
+        f"Same comparison at a matched operating point: each run's threshold on P('none') is set "
+        f"so it flags {detection:.0%} of test defect wafers as some defect; cells are the share of "
+        "true 'none' wafers flagged.",
+        "",
+        "| Training data | " + " | ".join(f"Test, {g}" for g in groups) + " |",
+        "|---" * (len(groups) + 1) + "|",
+    ]
+    for label, sh in arms:
+        cells = [_ms([r[key][g] for r in sh["per_seed"]]) for g in groups]
+        out.append(f"| {label} | " + " | ".join(cells) + " |")
     return out
 
 

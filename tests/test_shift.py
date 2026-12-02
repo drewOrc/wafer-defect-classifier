@@ -4,6 +4,7 @@ from sklearn.metrics import f1_score
 
 from wm811k.shift import (
     f1_from_confusion,
+    false_alarm_at_detection,
     fully_labeled_lot,
     group_metrics,
     labeling_by_split,
@@ -123,3 +124,12 @@ def test_none_coverage_separates_defect_only_products_from_unseen_and_well_cover
     train_y = np.array([0] * 1000 + [0, 0, 4, 1])
     dies = np.array([100, 200, 300, 400])
     assert none_coverage(train_dies, train_y, dies).tolist() == [3, 2, 1, 0]
+
+
+def test_false_alarm_at_detection_uses_one_threshold_across_groups():
+    # defects at P(none) 0.1..0.5; threshold for 80% detection is the 0.8 quantile = 0.42
+    y = np.array([1, 1, 1, 1, 1, 0, 0, 0, 0])
+    p = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.3, 0.9, 0.35, 0.95])
+    groups = np.array([0, 0, 0, 0, 0, 0, 0, 1, 1])
+    out = false_alarm_at_detection(p, y, groups, ("a", "b", "c"), 0.8)
+    assert out == {"all": 0.5, "a": 0.5, "b": 0.5, "c": None}

@@ -15,6 +15,8 @@ from wm811k.data import load_arrays
 from wm811k.train import EXTRA_NONE, predictions_path, run_name
 
 SEEDS = (42, 43, 44)
+# share of test defect wafers flagged as some defect at which arms are compared
+MATCHED_DETECTION = 0.8
 
 
 def f1_from_confusion(confusion: np.ndarray, classes: list[int]) -> float:
@@ -56,6 +58,21 @@ def group_metrics(y: np.ndarray, pred: np.ndarray) -> dict[str, float | int]:
         if defect.any()
         else 0.0,
     }
+
+
+def false_alarm_at_detection(
+    p_none: np.ndarray, y: np.ndarray, groups: np.ndarray, names: tuple[str, ...], detection: float
+) -> dict[str, float | None]:
+    """Flag a wafer as defect when P(none) is at most the threshold that flags `detection` of the
+    true defect wafers; return the share of true 'none' wafers flagged, overall and per group."""
+    t = np.quantile(p_none[y > 0], detection)
+    flagged = p_none <= t
+    none = y == 0
+    out: dict[str, float | None] = {"all": _share(int((flagged & none).sum()), int(none.sum()))}
+    for i, name in enumerate(names):
+        g = none & (groups == i)
+        out[name] = _share(int((flagged & g).sum()), int(g.sum()))
+    return out
 
 
 def fully_labeled_lot(w_lot: np.ndarray, w_label: np.ndarray) -> np.ndarray:
@@ -159,6 +176,7 @@ def run(
         "weighting": weighting,
         **({"extra_none": extra_none} if extra_none != "none" else {}),
         "seeds": list(seeds),
+        "matched_detection": MATCHED_DETECTION,
         "product_proxy": "dies per wafer",
         "test_wafers_with_seen_product": round(float(seen.mean()), 6),
         "labeling": labeling_by_split(a),
@@ -192,11 +210,22 @@ def run(
         r = json.loads(run_file.read_text(encoding="utf-8"))
         with np.load(predictions_path(cfg, weighting, seed, extra_none), allow_pickle=False) as f:
             pred = f["test"].astype(np.int64)
+            p_none = f["test_p_none"] if "test_p_none" in f.files else None
             va, val_pred = f["val_index"], f["val"].astype(np.int64)
         if len(pred) != len(y_test):
             raise ValueError(f"seed {seed}: {len(pred)} predictions for {len(y_test)} test wafers")
+        matched = (
+            {}
+            if p_none is None
+            else {
+                "test_none_flagged_at_matched_detection": false_alarm_at_detection(
+                    p_none, y_test, coverage, COVERAGE, MATCHED_DETECTION
+                )
+            }
+        )
         out["per_seed"].append(
             {
+                **matched,
                 "seed": seed,
                 "extra_none_wafers": r.get("extra_none_wafers", 0),
                 "validation_macro_f1_9": r["validation"]["macro_f1_9"],

@@ -76,6 +76,14 @@ Intervention on product coverage (WaferCNN, plain loss; 'none' flagged and defec
 | + unlabeled wafers of Training lots as 'none' | 59,957 | 0.528 ± 0.041 | 0.306 ± 0.019 | 0.004 ± 0.004 | 0.006 ± 0.007 | 0.151 ± 0.031 |
 | + the same number of Training 'none' drawn again (control) | 59,957 | 0.720 ± 0.019 | 0.361 ± 0.024 | 0.301 ± 0.343 | 0.411 ± 0.444 | 0.355 ± 0.175 |
 
+Same comparison at a matched operating point: each run's threshold on P('none') is set so it flags 80% of test defect wafers as some defect; cells are the share of true 'none' wafers flagged.
+
+| Training data | Test, all | Test, product not in Training | Test, in Training as defect wafers only | Test, in Training with 1 to 999 'none' wafers | Test, in Training with 1,000 or more 'none' wafers |
+|---|---|---|---|---|---|
+| Labeled wafers only | 0.310 ± 0.046 | 0.218 ± 0.074 | 0.413 ± 0.092 | 0.433 ± 0.067 | 0.006 ± 0.005 |
+| + unlabeled wafers of Training lots as 'none' | 0.204 ± 0.020 | 0.121 ± 0.044 | 0.312 ± 0.055 | 0.190 ± 0.051 | 0.106 ± 0.035 |
+| + the same number of Training 'none' drawn again (control) | 0.417 ± 0.114 | 0.302 ± 0.255 | 0.579 ± 0.122 | 0.544 ± 0.100 | 0.006 ± 0.004 |
+
 SPC over 46,293 lots: the p-chart flags 96.6% of lots, the Laney p' chart 5.1% (sigma_z = 31.3, lot-to-lot spread about 31 times binomial). Of the labeled wafers on Laney-flagged lots, 24% are 'none'.
 <!-- END RESULTS -->
 
@@ -105,23 +113,32 @@ What the checks in the results block show:
   the strong ones and misses the weak ones; Edge-Ring shows the same
   direction, less strongly.
 
-The intervention table tests the product explanation by retraining, and
-does not confirm it:
+The intervention tables test the product explanation by retraining:
 
-- Adding the unlabeled wafers of Training lots as 'none' removes the false
-  alarms, but on every product group alike, including products Training
-  never saw, and the CNN then misses most real defects. That is a general
-  shift toward predicting 'none', not a fix specific to the products that
-  lacked 'none' examples. Validation drops too, so some of those unlabeled
-  wafers likely carry a pattern.
+- At each run's default threshold, adding the unlabeled wafers of Training
+  lots as 'none' removes almost all false alarms and most correct defect
+  calls, on every product group alike. Read alone, that is a shift toward
+  predicting 'none'.
+- At a matched operating point (80% of defect wafers flagged), the same arm
+  still flags fewer 'none' wafers than labeled-only training, 0.20 against
+  0.31, lower in each of the three seeds. So it also ranks wafers better,
+  not only moves the threshold.
+- The gap between product groups narrows: products with 1 to 999 Training
+  'none' wafers fall from 0.43 to 0.19, the well-covered products rise from
+  0.01 to 0.11. That is the direction the product explanation predicts.
+  But products Training saw only as defects fall by about 0.10, no more
+  than products it never saw, so the gain is not specific to the products
+  that lacked 'none' examples.
 - The control (the same number of existing 'none' wafers drawn again)
-  leaves validation unchanged and swings widely between seeds on test: one
-  seed flags almost every 'none' wafer on poorly covered products, another
-  flags none.
+  ranks worse than labeled-only training at the matched point and varies
+  widely between seeds; repeating the same wafers this many times is a weak
+  control.
+- Validation drops in the unlabeled arm, so some of those wafers likely
+  carry a pattern; the result mixes more product coverage with label
+  noise.
 
-So the false alarms track product coverage, but these runs cannot tell a
-product shortcut apart from a shift in the decision threshold. Comparing
-the arms at the same defect recall would separate the two
+The evidence fits product coverage playing a part in the false alarms, but
+does not isolate it
 ([#3](https://github.com/drewOrc/wafer-defect-classifier/issues/3)).
 
 ## Method

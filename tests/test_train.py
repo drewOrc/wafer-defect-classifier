@@ -2,11 +2,13 @@ import numpy as np
 import pytest
 import torch
 
+from wm811k.model import WaferCNN
 from wm811k.train import (
     class_weights,
     extra_none_maps,
     fit,
     predict,
+    predict_with_none_prob,
     set_determinism,
     split_train_val,
 )
@@ -103,3 +105,13 @@ def test_oversample_control_matches_count_and_draws_only_training_none():
     extra = extra_none_maps(a, tr, "oversample", 42)
     assert len(extra) == len(extra_none_maps(a, tr, "unlabeled", 42))
     assert (extra == a["X"][0]).all()  # wafer 0 is the only Training 'none'
+
+
+def test_none_probability_matches_the_predicted_class():
+    torch.manual_seed(0)
+    model = WaferCNN()
+    maps = np.random.default_rng(0).integers(0, 3, size=(5, 16, 16)).astype(np.uint8)
+    pred, p_none = predict_with_none_prob(model, maps, 2)
+    assert np.array_equal(pred, predict(model, maps, 2))
+    assert ((p_none >= 0) & (p_none <= 1)).all()
+    assert ((p_none > 0.5) <= (pred == 0)).all()  # P(none) above half means argmax is 'none'

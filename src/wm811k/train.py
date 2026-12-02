@@ -46,13 +46,20 @@ def split_train_val(
 
 
 @torch.no_grad()
-def predict(model: nn.Module, maps: np.ndarray, batch_size: int) -> np.ndarray:
+def predict_with_none_prob(
+    model: nn.Module, maps: np.ndarray, batch_size: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Predicted class and softmax probability of 'none' per wafer."""
     model.eval()
-    out = [
-        model(to_tensor(maps[i : i + batch_size])).argmax(dim=1).numpy()
-        for i in range(0, len(maps), batch_size)
-    ]
-    return np.concatenate(out) if out else np.empty(0, np.int64)
+    logits = [model(to_tensor(maps[i : i + batch_size])) for i in range(0, len(maps), batch_size)]
+    if not logits:
+        return np.empty(0, np.int64), np.empty(0, np.float32)
+    z = torch.cat(logits)
+    return z.argmax(dim=1).numpy(), torch.softmax(z, dim=1)[:, 0].numpy()
+
+
+def predict(model: nn.Module, maps: np.ndarray, batch_size: int) -> np.ndarray:
+    return predict_with_none_prob(model, maps, batch_size)[0]
 
 
 def fit(
@@ -152,7 +159,7 @@ def run(cfg: Config, seed: int, weighting: str, extra_none: str = "none") -> dic
         seed=seed,
     )
     test_idx = np.flatnonzero(is_test)
-    test_pred = predict(model, x[test_idx], cfg.batch_size)
+    test_pred, test_p_none = predict_with_none_prob(model, x[test_idx], cfg.batch_size)
     val_pred = predict(model, x[va], cfg.batch_size)
     result = {
         "model": "WaferCNN",
@@ -176,6 +183,7 @@ def run(cfg: Config, seed: int, weighting: str, extra_none: str = "none") -> dic
     np.savez(
         pred_path,
         test=test_pred.astype(np.int8),
+        test_p_none=test_p_none.astype(np.float32),
         val_index=va.astype(np.int64),
         val=val_pred.astype(np.int8),
     )

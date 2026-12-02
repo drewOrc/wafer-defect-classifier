@@ -45,8 +45,12 @@ Error rates by group ('none' flagged: share of true 'none' wafers predicted as a
 | Validation, lots labeled in part | 3,813 | 0.014 ± 0.012 | 0.751 ± 0.036 |
 | Validation, lots labeled in full | 1,620 | 0.014 ± 0.009 | 0.972 ± 0.006 |
 | Test, all | 118,595 | 0.199 ± 0.032 | 0.415 ± 0.061 |
-| Test, product seen in Training | 90,054 | 0.217 ± 0.029 | 0.423 ± 0.058 |
 | Test, product not in Training | 28,541 | 0.142 ± 0.057 | 0.372 ± 0.076 |
+| Test, in Training as defect wafers only | 43,037 | 0.270 ± 0.080 | 0.446 ± 0.037 |
+| Test, in Training with 1 to 999 'none' wafers | 29,450 | 0.268 ± 0.031 | 0.456 ± 0.127 |
+| Test, in Training with 1,000 or more 'none' wafers | 17,567 | 0.004 ± 0.003 | 0.306 ± 0.022 |
+
+Training's 'none' wafers come from 132 products, but 66% of them from just 4; 70% of Training's defect wafers belong to products with no 'none' wafer in Training.
 
 How the lots were labeled:
 
@@ -74,20 +78,29 @@ rare classes, and most real Center, Loc and Scratch wafers missed.
 
 What the checks in the results block show:
 
-- Class mix and unseen products explain little: rescoring test with
-  Training's class mix barely moves macro-F1, and wafers of products never
-  seen in Training score about the same as the rest.
-- The two splits were labeled differently: most Training lots have only
-  some wafers labeled, most Test lots have every wafer labeled. On its own
-  this does not reproduce the drop: validation wafers from fully labeled
-  Training lots score as well as the others.
+- Class mix explains little: rescoring test with Training's class mix
+  barely moves macro-F1.
+- False alarms follow the product. Test 'none' wafers almost never get
+  flagged when their product has many 'none' wafers in Training, and are
+  flagged at a high rate otherwise. In every seed, products Training saw
+  only as defect wafers are flagged more often than products it never
+  saw. Training's 'none' wafers come mostly from
+  a handful of products, and most of its defect wafers come from products
+  with no 'none' wafer at all, so the product itself carries label
+  information that the CNN appears to use. On the well-covered products it
+  leans the other way and misses more real defects.
+- That imbalance comes from how the splits were labeled: most Training
+  lots have only some wafers labeled, most Test lots have every wafer
+  labeled.
 - Missed defects are weak patterns. Test wafers labeled Center have a much
   weaker center signature than Training's Center wafers, and the CNN finds
   the strong ones and misses the weak ones; Edge-Ring shows the same
-  direction, less strongly. The model learned clear cases and misses faint
-  ones.
-- Why a large share of test 'none' wafers is flagged as a defect is still
-  open ([#3](https://github.com/drewOrc/wafer-defect-classifier/issues/3)).
+  direction, less strongly.
+
+These are measured associations across three seeds, not yet an
+intervention: retraining with 'none' wafers balanced across products would
+test the product explanation directly
+([#3](https://github.com/drewOrc/wafer-defect-classifier/issues/3)).
 
 ## Method
 

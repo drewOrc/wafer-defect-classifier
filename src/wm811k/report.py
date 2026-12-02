@@ -51,13 +51,26 @@ def shift_lines(sh: dict) -> list[str]:
         ("Validation, lots labeled in part", "validation_partly_labeled_lots"),
         ("Validation, lots labeled in full", "validation_fully_labeled_lots"),
         ("Test, all", "test_all"),
-        ("Test, product seen in Training", "test_seen_product"),
-        ("Test, product not in Training", "test_unseen_product"),
     ):
         out.append(
             f"| {name} | {runs[0][group]['wafers']:,} | {col('none_false_alarm', group)} "
             f"| {col('defect_recall', group)} |"
         )
+    for name in sh["test_none_by_coverage"]:
+        rs = [r["test_by_none_coverage"][name] for r in runs]
+        out.append(
+            f"| Test, {name} | {rs[0]['wafers']:,} | {_ms([g['none_false_alarm'] for g in rs])} "
+            f"| {_ms([g['defect_recall'] for g in rs])} |"
+        )
+    tnp = sh["training_none_products"]
+    out += [
+        "",
+        f"Training's 'none' wafers come from {tnp['products']} products, but "
+        f"{tnp['share_of_none_in_those']:.0%} of them from just "
+        f"{tnp['products_with_1000_or_more']}; "
+        f"{tnp['share_of_defects_from_products_without_none']:.0%} of Training's defect wafers "
+        "belong to products with no 'none' wafer in Training.",
+    ]
     lab = sh["labeling"]
     tr, te = lab["training"], lab["test"]
     out += [

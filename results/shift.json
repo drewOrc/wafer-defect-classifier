@@ -21,6 +21,18 @@
       "lots_without_none_label": 0.00323
     }
   },
+  "training_none_products": {
+    "products": 132,
+    "products_with_1000_or_more": 4,
+    "share_of_none_in_those": 0.660931,
+    "share_of_defects_from_products_without_none": 0.700369
+  },
+  "test_none_by_coverage": {
+    "product not in Training": 27299,
+    "in Training as defect wafers only": 39508,
+    "in Training with 1 to 999 'none' wafers": 27531,
+    "in Training with 1,000 or more 'none' wafers": 16363
+  },
   "pattern_strength": {
     "Center": {
       "score": "center (r < 0.3) minus outer (0.3 to 0.9) fail rate",
@@ -52,6 +64,36 @@
         "macro_f1_present_classes": 0.423309,
         "none_false_alarm": 0.125939,
         "defect_recall": 0.389694
+      },
+      "test_by_none_coverage": {
+        "product not in Training": {
+          "wafers": 28541,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.423309,
+          "none_false_alarm": 0.125939,
+          "defect_recall": 0.389694
+        },
+        "in Training as defect wafers only": {
+          "wafers": 43037,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.412823,
+          "none_false_alarm": 0.317455,
+          "defect_recall": 0.444602
+        },
+        "in Training with 1 to 999 'none' wafers": {
+          "wafers": 29450,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.369689,
+          "none_false_alarm": 0.265918,
+          "defect_recall": 0.486712
+        },
+        "in Training with 1,000 or more 'none' wafers": {
+          "wafers": 17567,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.437943,
+          "none_false_alarm": 0.002078,
+          "defect_recall": 0.285714
+        }
       },
       "validation_fully_labeled_lots": {
         "wafers": 1620,
@@ -106,6 +148,36 @@
         "none_false_alarm": 0.095571,
         "defect_recall": 0.28905
       },
+      "test_by_none_coverage": {
+        "product not in Training": {
+          "wafers": 28541,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.388799,
+          "none_false_alarm": 0.095571,
+          "defect_recall": 0.28905
+        },
+        "in Training as defect wafers only": {
+          "wafers": 43037,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.419379,
+          "none_false_alarm": 0.177331,
+          "defect_recall": 0.409181
+        },
+        "in Training with 1 to 999 'none' wafers": {
+          "wafers": 29450,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.313909,
+          "none_false_alarm": 0.29959,
+          "defect_recall": 0.317353
+        },
+        "in Training with 1,000 or more 'none' wafers": {
+          "wafers": 17567,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.393216,
+          "none_false_alarm": 0.007211,
+          "defect_recall": 0.302326
+        }
+      },
       "validation_fully_labeled_lots": {
         "wafers": 1576,
         "classes_present": 9,
@@ -158,6 +230,36 @@
         "macro_f1_present_classes": 0.442414,
         "none_false_alarm": 0.205209,
         "defect_recall": 0.438003
+      },
+      "test_by_none_coverage": {
+        "product not in Training": {
+          "wafers": 28541,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.442414,
+          "none_false_alarm": 0.205209,
+          "defect_recall": 0.438003
+        },
+        "in Training as defect wafers only": {
+          "wafers": 43037,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.426636,
+          "none_false_alarm": 0.31543,
+          "defect_recall": 0.483423
+        },
+        "in Training with 1 to 999 'none' wafers": {
+          "wafers": 29450,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.388738,
+          "none_false_alarm": 0.23864,
+          "defect_recall": 0.564878
+        },
+        "in Training with 1,000 or more 'none' wafers": {
+          "wafers": 17567,
+          "classes_present": 9,
+          "macro_f1_present_classes": 0.481416,
+          "none_false_alarm": 0.003667,
+          "defect_recall": 0.329734
+        }
       },
       "validation_fully_labeled_lots": {
         "wafers": 1556,

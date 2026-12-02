@@ -7,6 +7,7 @@ from wm811k.shift import (
     fully_labeled_lot,
     group_metrics,
     labeling_by_split,
+    none_coverage,
     pattern_strength,
     prior_reweighted,
 )
@@ -114,3 +115,11 @@ def test_center_blob_scores_high_and_edge_ring_scores_as_edge():
     e = pattern_strength(maps, "Edge-Ring")
     assert c[0] == pytest.approx(1.0) and c[2] == 0.0 and c[1] < 0
     assert e[1] == pytest.approx(1.0) and e[2] == 0.0 and e[0] < 0
+
+
+def test_none_coverage_separates_defect_only_products_from_unseen_and_well_covered():
+    # product 100: 1,000 'none'; product 200: 2 'none'; product 300: defects only
+    train_dies = np.array([100] * 1000 + [200, 200, 300, 300])
+    train_y = np.array([0] * 1000 + [0, 0, 4, 1])
+    dies = np.array([100, 200, 300, 400])
+    assert none_coverage(train_dies, train_y, dies).tolist() == [3, 2, 1, 0]

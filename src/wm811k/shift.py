@@ -91,6 +91,25 @@ def labeling_by_split(arrays: dict[str, np.ndarray]) -> dict[str, dict[str, floa
     return out
 
 
+# How Training saw each test wafer's product; 'none' coverage, not mere presence, is what matters.
+COVERAGE = (
+    "product not in Training",
+    "in Training as defect wafers only",
+    "in Training with 1 to 999 'none' wafers",
+    "in Training with 1,000 or more 'none' wafers",
+)
+
+
+def none_coverage(train_dies: np.ndarray, train_y: np.ndarray, dies: np.ndarray) -> np.ndarray:
+    """Index into COVERAGE for each wafer in `dies` (die count stands in for the product)."""
+    prods, n_none = np.unique(train_dies[train_y == 0], return_counts=True)
+    cat = np.zeros(len(dies), np.int64)
+    cat[np.isin(dies, train_dies)] = 1
+    cat[np.isin(dies, prods[n_none < 1000])] = 2
+    cat[np.isin(dies, prods[n_none >= 1000])] = 3
+    return cat
+
+
 def band_fail_rate(maps: np.ndarray, lo: float, hi: float) -> np.ndarray:
     """Fail-die share per map inside the ring lo <= r < hi (r = 1 at the map's inscribed circle)."""
     n = maps.shape[1]
@@ -113,6 +132,10 @@ def pattern_strength(maps: np.ndarray, pattern: str) -> np.ndarray:
     return band_fail_rate(maps, *region) - band_fail_rate(maps, *rest)
 
 
+def _share(part: int, total: int) -> float | None:
+    return round(float(part / total), 6) if total else None
+
+
 def _median(values: np.ndarray) -> float | None:
     return round(float(np.median(values)), 6) if len(values) else None
 
@@ -128,12 +151,26 @@ def run(cfg: Config, weighting: str, seeds: tuple[int, ...] = SEEDS) -> dict[str
     seen = np.isin(dies[is_test], np.unique(dies[~is_test]))
     y_test = y[is_test]
     full = fully_labeled_lot(a["w_lot"], a["w_label"])[a["w_label"] >= 0]
+    coverage = none_coverage(dies[~is_test], y[~is_test], dies[is_test])
+    tr_none_prods, tr_none_n = np.unique(dies[~is_test & (y == 0)], return_counts=True)
     out: dict[str, Any] = {
         "weighting": weighting,
         "seeds": list(seeds),
         "product_proxy": "dies per wafer",
         "test_wafers_with_seen_product": round(float(seen.mean()), 6),
         "labeling": labeling_by_split(a),
+        "training_none_products": {
+            "products": int(len(tr_none_prods)),
+            "products_with_1000_or_more": int((tr_none_n >= 1000).sum()),
+            "share_of_none_in_those": _share(tr_none_n[tr_none_n >= 1000].sum(), tr_none_n.sum()),
+            "share_of_defects_from_products_without_none": _share(
+                (~np.isin(dies[~is_test & (y > 0)], tr_none_prods)).sum(),
+                (~is_test & (y > 0)).sum(),
+            ),
+        },
+        "test_none_by_coverage": {
+            name: int(((y_test == 0) & (coverage == i)).sum()) for i, name in enumerate(COVERAGE)
+        },
         "pattern_strength": {},
         "per_seed": [],
     }
@@ -165,6 +202,10 @@ def run(cfg: Config, weighting: str, seeds: tuple[int, ...] = SEEDS) -> dict[str
                 ),
                 "test_seen_product": group_metrics(y_test[seen], pred[seen]),
                 "test_unseen_product": group_metrics(y_test[~seen], pred[~seen]),
+                "test_by_none_coverage": {
+                    name: group_metrics(y_test[coverage == i], pred[coverage == i])
+                    for i, name in enumerate(COVERAGE)
+                },
                 "validation_fully_labeled_lots": group_metrics(y[va][full[va]], val_pred[full[va]]),
                 "validation_partly_labeled_lots": group_metrics(
                     y[va][~full[va]], val_pred[~full[va]]

@@ -83,14 +83,13 @@ def test_shift_section_reports_groups_labeling_and_strength(tmp_path):
         "validation_partly_labeled_lots",
         "validation_fully_labeled_lots",
         "test_all",
-        "test_seen_product",
-        "test_unseen_product",
     ]
     seed_row = {
         "validation_macro_f1_9": 0.7,
         "test_macro_f1_9": 0.4,
         "test_macro_f1_9_training_class_mix": 0.5,
         **{k: g for k in groups},
+        "test_by_none_coverage": {"in Training as defect wafers only": g},
         "test_strength_found_vs_missed": {
             "Center": {"found": 1, "found_median": 0.4, "missed_median": 0.1}
         },
@@ -115,6 +114,13 @@ def test_shift_section_reports_groups_labeling_and_strength(tmp_path):
                 "weighting": "none",
                 "product_proxy": "dies per wafer",
                 "labeling": labeling,
+                "test_none_by_coverage": {"in Training as defect wafers only": 5},
+                "training_none_products": {
+                    "products": 3,
+                    "products_with_1000_or_more": 1,
+                    "share_of_none_in_those": 0.66,
+                    "share_of_defects_from_products_without_none": 0.7,
+                },
                 "pattern_strength": {
                     "Center": {"score": "s", "training_median": 0.42, "test_median": 0.14}
                 },
@@ -124,6 +130,8 @@ def test_shift_section_reports_groups_labeling_and_strength(tmp_path):
     )
     block = build(tmp_path)
     assert "| Test, rescored as if it had Training's class mix | 0.500 ± 0.000 |" in block
-    assert "| Test, product not in Training | 5 | 0.100 ± 0.000 | 0.400 ± 0.000 |" in block
+    row = "| Test, in Training as defect wafers only | 5 | 0.100 ± 0.000 | 0.400 ± 0.000 |"
+    assert row in block
+    assert "66% of them from just 1; 70% of Training's defect wafers" in block
     assert "| Lots with no 'none' label | 70.0% | 0.3% |" in block
     assert "| Center | s | 0.420 | 0.140 | 0.400 ± 0.000 | 0.100 ± 0.000 |" in block

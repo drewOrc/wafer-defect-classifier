@@ -80,11 +80,11 @@ per-wafer test predictions that `make train` saves under `data/predictions/`:
 - Class mix: rows of each test confusion matrix are rescaled so the class
   shares match Training, and 9-class macro-F1 is recomputed. The model and
   its predictions are unchanged; only the mix it is scored on changes.
-- Unseen products: test wafers are split by whether their die count (a
-  stand-in for the product's die layout) also occurs in Training. Each
-  group reports macro-F1 over the classes present, the share of true
-  'none' wafers flagged as a defect, and the share of defect wafers given
-  the right class.
+- Product coverage: die count per wafer stands in for the product's die
+  layout. Test wafers are grouped by how Training saw their product: not
+  at all, as defect wafers only, with 1 to 999 'none' wafers, or with 1,000
+  or more. Each group reports the share of true 'none' wafers flagged as a
+  defect and the share of defect wafers given the right class.
 - Labeling: for each split, the share of each lot's wafers that carry a
   label, and how many lots have every wafer labeled or no 'none' label.
   Validation wafers are split by whether their lot is fully labeled.

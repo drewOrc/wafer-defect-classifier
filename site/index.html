@@ -79,7 +79,7 @@
 
   <nav class="tabs" aria-label="Sections">
     <a href="#problem">Problem</a><a href="#finding">Finding</a><a href="#checks">Checks</a>
-    <a href="#intervention">Intervention</a><a href="#practice">In practice</a><a href="#limits">Limits</a>
+    <a href="#intervention">Intervention</a><a href="#input">Removing the outline</a><a href="#practice">In practice</a><a href="#limits">Limits</a>
   </nav>
 
   <section id="problem">
@@ -130,10 +130,32 @@
     as on the ones that lacked normal examples, so it does not isolate coverage as the cause.</p>
   </section>
 
+  <section id="input">
+    <h2>Removing the outline from the input</h2>
+    <p>If the model reads the product from the wafer's outline and die grid, it should stop
+    doing so when it cannot see them. Three inputs were compared, chosen on validation only:
+    the raw map, fail dies alone cropped to the wafer, and fail dies plus a fixed channel giving
+    each pixel's distance from the centre.</p>
+    <div class="cards">
+      <div class="card"><span class="label">Test macro-F1, raw map</span><b class="down">0.41</b><span class="sub">as above</span></div>
+      <div class="card"><span class="label">Test macro-F1, fail dies + radius</span><b class="up">0.50</b><span class="sub">higher in all 3 seeds; best on validation too</span></div>
+      <div class="card"><span class="label">False alarms at 80% detection</span><b class="up">23%</b><span class="sub">from 31% with the raw map</span></div>
+    </div>
+    <p>The clearest change: with the raw map, normal wafers of proxies Training saw only as
+    defects were flagged far more often than those of proxies it never saw (41% against 22%).
+    Without the outline both are 25%, which is what removing a product shortcut should do.
+    It is not the whole story: the four well-covered proxies are still flagged about 1% of the
+    time and the rest 25 to 30%, and the cropped map still shows die size through how blocky
+    the fail dies are. Fail dies alone, without the radius channel, did not help; the model
+    needs to know where on the wafer a fail die sits.</p>
+  </section>
+
   <section id="practice">
     <h2>In practice</h2>
     <p class="callout">Before deploying a wafer-map classifier, do not stop at overall F1.
-    Check normal-wafer coverage and the false-alarm rate for each product group.</p>
+    Check normal-wafer coverage and the false-alarm rate for each product group, and keep
+    product geometry such as the wafer outline out of the input where position can be given
+    another way.</p>
   </section>
 
   <section id="limits">
@@ -142,6 +164,9 @@
       <li>No real product ID: die count is a proxy, and different products can share it.</li>
       <li>The added "normal" wafers were unlabeled, so some likely carry a pattern; the
       intervention mixes coverage with label noise and class mix.</li>
+      <li>Test has now been scored for several variants. Each choice was made on validation,
+      but a harder development split built from Training is still to come, so 0.50 compares
+      inputs rather than measuring final performance.</li>
       <li>WM-811K has no reliable time order, so the lot-level p-chart analysis in the repo is
       exploratory, not real-time production SPC.</li>
     </ul>

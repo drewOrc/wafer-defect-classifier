@@ -28,5 +28,10 @@ def test_case_study_numbers_match_committed_results():
     ]
     for name in ("shift.json", "shift_unlabeled.json", "shift_oversample.json"):
         expected.append(f">{mean(r[matched]['all'] for r in _seeds(name)):.0%}<")
+    radius = _seeds("shift_input_fail_radius.json")
+    expected += [
+        f">{mean(r['test_macro_f1_9'] for r in radius):.2f}<",
+        f">{mean(r[matched]['all'] for r in radius):.0%}<",
+    ]
     for text in expected:
         assert text in page, text

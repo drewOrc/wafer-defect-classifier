@@ -74,5 +74,18 @@ Development fold, mean ± std over seeds; 'none' flagged at 80% defect detection
 
 | Candidate | Macro-F1 (8 defects) | 'none' flagged | Flagged, product not in Training | Flagged, in Training as defect wafers only | Flagged, in Training with 1 to 999 'none' wafers | Flagged, in Training with 1,000 or more 'none' wafers | Recall, Center / Loc / Edge-Loc / Scratch (mean) | Scratch recall |
 |---|---|---|---|---|---|---|---|---|
-| baseline (selected) | 0.703 ± 0.027 | 0.000 ± 0.000 | 0.000 ± 0.000 | n/a | 0.000 ± 0.001 | 0.000 ± 0.000 | 0.497 ± 0.052 | 0.010 ± 0.017 |
+| baseline (selected) | 0.546 ± 0.050 | 0.002 ± 0.001 | 0.002 ± 0.001 | n/a | n/a | n/a | 0.468 ± 0.062 | 0.003 ± 0.006 |
 <!-- END RESULTS -->
+
+What the baseline shows on this split:
+
+- Scratch recall is 0.00, 0.00 and 0.01 on three folds of 100 Scratch
+  wafers each, so missing Scratch is not caused by a different test set.
+- Even on products the run never trained on, the baseline flags only 0.2%
+  of 'none' wafers at 80% defect detection. On Test, 'none' wafers of
+  products not in Training are flagged at 25%. Product novelty alone does
+  not reproduce Test's false alarms; how Test's 'none' wafers were picked
+  (every wafer of most Test lots is labeled) is the likelier difference
+  ([#7](https://github.com/drewOrc/wafer-defect-classifier/issues/7)).
+  This split can therefore catch a candidate that adds false alarms, but
+  cannot show whether one reduces Test's.

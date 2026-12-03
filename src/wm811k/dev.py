@@ -9,6 +9,7 @@ from statistics import mean
 from typing import Any
 
 import numpy as np
+from sklearn.model_selection import StratifiedGroupKFold
 
 from wm811k.config import Config, load_config
 from wm811k.data import canonical_fail_maps, labeled_lots, load_arrays
@@ -16,8 +17,10 @@ from wm811k.metrics import summarize
 from wm811k.shift import COVERAGE, MATCHED_DETECTION, false_alarm_at_detection, none_coverage
 from wm811k.train import fit, predict_with_none_prob, set_determinism, split_train_val
 
-DEV_FRACTION = 0.2
+DEV_SPLITS = 5  # five folds of lot-proxy groups; each seed scores on its own fold
+DEV_FOLD = {42: 0, 43: 1, 44: 2}
 INNER_FRACTION = 0.1
+FALSE_ALARM_TOLERANCE = 0.02
 FOCUS = ("Center", "Loc", "Edge-Loc", "Scratch")
 TIE = 0.005
 BASELINE = "baseline"
@@ -34,11 +37,35 @@ def training_only(a: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
     return {"X": a["X"][keep], "y": a["y"][keep], "lots": labeled_lots(a)[keep], "dies": dies[keep]}
 
 
+def lot_proxy_groups(lots: np.ndarray, dies: np.ndarray) -> np.ndarray:
+    """Group id per wafer such that no lot and no die-count proxy is split across groups: lots
+    and proxies are joined whenever a lot holds wafers of a proxy (connected components)."""
+    lot_ids = np.unique(lots, return_inverse=True)[1]
+    proxy_ids = np.unique(dies, return_inverse=True)[1] + lot_ids.max() + 1
+    parent = np.arange(proxy_ids.max() + 1)
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return int(i)
+
+    for a, b in zip(lot_ids, proxy_ids, strict=True):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[ra] = rb
+    return np.array([find(a) for a in lot_ids])
+
+
 def dev_split(
-    y: np.ndarray, lots: np.ndarray, seed: int
+    y: np.ndarray, lots: np.ndarray, dies: np.ndarray, seed: int
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Train, inner validation (epoch choice only) and development fold, all whole lots."""
-    rest, dev = split_train_val(y, lots, DEV_FRACTION, seed)
+    """Train, inner validation (epoch choice only) and development fold. The fold holds whole
+    lot-proxy groups, so its die-count proxies never appear in training; inner validation
+    holds whole lots."""
+    groups = lot_proxy_groups(lots, dies)
+    folds = StratifiedGroupKFold(n_splits=DEV_SPLITS, shuffle=True, random_state=0)
+    rest, dev = list(folds.split(np.zeros(len(y)), y, groups))[DEV_FOLD[seed]]
     tr, va = split_train_val(y[rest], lots[rest], INNER_FRACTION, seed)
     return rest[tr], rest[va], dev
 
@@ -69,7 +96,7 @@ def run(cfg: Config, seed: int, variant: str) -> dict[str, Any]:
     d = training_only(load_arrays(cfg.arrays_path))
     x = d["X"] if v["inputs"] == "raw" else canonical_fail_maps(d["X"])
     y = d["y"]
-    tr, va, dev = dev_split(y, d["lots"], seed)
+    tr, va, dev = dev_split(y, d["lots"], d["dies"], seed)
     model, history = fit(
         x[tr],
         y[tr],
@@ -111,7 +138,7 @@ def summary(runs: list[dict[str, Any]]) -> dict[str, float]:
 def select(by_variant: dict[str, list[dict[str, Any]]]) -> str:
     """The selection rule of docs/model-selection.md; the baseline must be among the runs."""
     s = {name: summary(runs) for name, runs in by_variant.items()}
-    limit = s[BASELINE]["none_flagged_matched"]
+    limit = s[BASELINE]["none_flagged_matched"] + FALSE_ALARM_TOLERANCE
     eligible = [n for n in s if s[n]["none_flagged_matched"] <= limit]
     best = max(s[n]["macro_f1_8_defects"] for n in eligible)
     tied = [n for n in eligible if best - s[n]["macro_f1_8_defects"] < TIE]

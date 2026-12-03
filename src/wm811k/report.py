@@ -306,7 +306,9 @@ def build_dev(results: Path) -> str:
     for name in [n for n in dev.VARIANTS if n in by_variant]:
         ds = [r["dev"] for r in by_variant[name]]
         mark = " (selected)" if name == chosen else ""
-        cells = [_ms([d["none_flagged_matched"][g] for d in ds]) for g in groups]
+        # a group with no 'none' wafer in a fold has no rate
+        vals = [[d["none_flagged_matched"][g] for d in ds] for g in groups]
+        cells = ["n/a" if None in v else _ms(v) for v in vals]
         out.append(
             f"| {name}{mark} | {_ms([d['macro_f1_8_defects'] for d in ds])} "
             f"| {_ms([d['none_flagged_matched']['all'] for d in ds])} | "

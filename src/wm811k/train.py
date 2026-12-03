@@ -62,6 +62,18 @@ def predict(model: nn.Module, maps: np.ndarray, batch_size: int) -> np.ndarray:
     return predict_with_none_prob(model, maps, batch_size)[0]
 
 
+class FocalLoss(nn.Module):
+    """Cross entropy scaled by (1 - p_true) ** gamma, so easy wafers (most 'none') count less."""
+
+    def __init__(self, gamma: float = 2.0) -> None:
+        super().__init__()
+        self.gamma = gamma
+
+    def forward(self, logits: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        logp = torch.log_softmax(logits, dim=1).gather(1, target[:, None])[:, 0]
+        return (-((1 - logp.exp()) ** self.gamma) * logp).mean()
+
+
 def dihedral(x: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
     """Each sample i turned by 90 degrees t[i] % 4 times, then mirrored if t[i] >= 4."""
     out = x.clone()
@@ -91,7 +103,11 @@ def fit(
     torch.manual_seed(seed)
     model = WaferCNN(radius_channel=radius_channel)
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
-    loss_fn = nn.CrossEntropyLoss(weight=class_weights(y_train, weighting))
+    loss_fn = (
+        FocalLoss()
+        if weighting == "focal"
+        else nn.CrossEntropyLoss(weight=class_weights(y_train, weighting))
+    )
     gen = torch.Generator().manual_seed(seed)
     best_f1, best_state, history = -1.0, copy.deepcopy(model.state_dict()), []
     for epoch in range(epochs):

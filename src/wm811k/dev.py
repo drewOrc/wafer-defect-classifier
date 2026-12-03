@@ -28,6 +28,9 @@ BASELINE = "baseline"
 VARIANTS: dict[str, dict[str, Any]] = {
     BASELINE: {"inputs": "fail_radius", "weighting": "none"},
     "augment": {"inputs": "fail_radius", "weighting": "none", "augment": True},
+    # step 3: two losses on top of the step-2 winner
+    "augment_focal": {"inputs": "fail_radius", "weighting": "focal", "augment": True},
+    "augment_inv_sqrt": {"inputs": "fail_radius", "weighting": "inv_sqrt", "augment": True},
 }
 
 

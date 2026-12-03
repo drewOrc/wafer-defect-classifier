@@ -1,9 +1,11 @@
 import numpy as np
 import pytest
 import torch
+from torch import nn
 
 from wm811k.model import WaferCNN, radius_grid
 from wm811k.train import (
+    FocalLoss,
     class_weights,
     dihedral,
     extra_none_maps,
@@ -140,3 +142,13 @@ def test_dihedral_gives_the_eight_symmetries_of_the_square():
     assert torch.equal(out[1], torch.rot90(x[0], 1, dims=(1, 2)))
     assert torch.equal(out[4], torch.flip(x[0], dims=(2,)))
     assert len({tuple(o.flatten().tolist()) for o in out}) == 8
+
+
+def test_focal_loss_is_cross_entropy_at_gamma_zero_and_discounts_easy_wafers():
+    logits = torch.tensor([[4.0, 0.0], [0.0, 0.0]])
+    target = torch.tensor([0, 0])
+    ce = nn.functional.cross_entropy(logits, target)
+    assert torch.allclose(FocalLoss(gamma=0)(logits, target), ce)
+    easy = FocalLoss()(logits[:1], target[:1]) / nn.functional.cross_entropy(logits[:1], target[:1])
+    hard = FocalLoss()(logits[1:], target[1:]) / nn.functional.cross_entropy(logits[1:], target[1:])
+    assert easy < hard

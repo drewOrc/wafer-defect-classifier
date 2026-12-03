@@ -74,7 +74,8 @@ Development fold, mean ± std over seeds; 'none' flagged at 80% defect detection
 
 | Candidate | Macro-F1 (8 defects) | 'none' flagged | Flagged, product not in Training | Flagged, in Training as defect wafers only | Flagged, in Training with 1 to 999 'none' wafers | Flagged, in Training with 1,000 or more 'none' wafers | Recall, Center / Loc / Edge-Loc / Scratch (mean) | Scratch recall |
 |---|---|---|---|---|---|---|---|---|
-| baseline (selected) | 0.546 ± 0.050 | 0.002 ± 0.001 | 0.002 ± 0.001 | n/a | n/a | n/a | 0.468 ± 0.062 | 0.003 ± 0.006 |
+| baseline | 0.546 ± 0.050 | 0.002 ± 0.001 | 0.002 ± 0.001 | n/a | n/a | n/a | 0.468 ± 0.062 | 0.003 ± 0.006 |
+| augment (selected) | 0.578 ± 0.076 | 0.006 ± 0.007 | 0.006 ± 0.007 | n/a | n/a | n/a | 0.450 ± 0.051 | 0.017 ± 0.021 |
 <!-- END RESULTS -->
 
 What the baseline shows on this split:
@@ -89,3 +90,18 @@ What the baseline shows on this split:
   ([#7](https://github.com/drewOrc/wafer-defect-classifier/issues/7)).
   This split can therefore catch a candidate that adds false alarms, but
   cannot show whether one reduces Test's.
+
+Step 2, rotation and flip augmentation (each training wafer turned by a
+random multiple of 90 degrees and mirrored half the time):
+
+- Eligible: false alarms 0.6% against the 2.2% limit.
+- Selected: 8-defect macro-F1 0.578 against 0.546, but the gain is smaller
+  than the fold-to-fold spread and holds on two of three folds (+0.06,
+  -0.02, +0.06). Per class it is broad: F1 rises for Center, Donut,
+  Edge-Loc, Edge-Ring and Loc; it falls for Near-full (9 to 18 wafers per
+  fold) and Random.
+- Mean recall over the four focus classes falls slightly (0.450 against
+  0.468): Loc is found less often but more precisely, Center more often.
+- Scratch stays near zero (0.017).
+- The best epoch is the last or second to last on every fold, so ten
+  epochs are probably too few with augmentation.

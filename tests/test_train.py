@@ -5,6 +5,7 @@ import torch
 from wm811k.model import WaferCNN, radius_grid
 from wm811k.train import (
     class_weights,
+    dihedral,
     extra_none_maps,
     fit,
     predict,
@@ -130,3 +131,12 @@ def test_radius_channel_adds_position_without_changing_the_input_contract():
 def test_run_name_keeps_old_names_for_raw_input():
     assert run_name("none", 42) == "cnn_none_seed42"
     assert run_name("none", 42, inputs="fail_radius") == "cnn_none_input_fail_radius_seed42"
+
+
+def test_dihedral_gives_the_eight_symmetries_of_the_square():
+    x = torch.arange(16, dtype=torch.float32).reshape(1, 1, 4, 4).repeat(8, 1, 1, 1)
+    out = dihedral(x, torch.arange(8))
+    assert torch.equal(out[0], x[0])
+    assert torch.equal(out[1], torch.rot90(x[0], 1, dims=(1, 2)))
+    assert torch.equal(out[4], torch.flip(x[0], dims=(2,)))
+    assert len({tuple(o.flatten().tolist()) for o in out}) == 8

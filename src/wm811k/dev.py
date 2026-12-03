@@ -27,6 +27,7 @@ BASELINE = "baseline"
 # Candidates in the order of docs/model-selection.md; each later step adds to the previous winner.
 VARIANTS: dict[str, dict[str, Any]] = {
     BASELINE: {"inputs": "fail_radius", "weighting": "none"},
+    "augment": {"inputs": "fail_radius", "weighting": "none", "augment": True},
 }
 
 
@@ -108,6 +109,7 @@ def run(cfg: Config, seed: int, variant: str) -> dict[str, Any]:
         weighting=v["weighting"],
         seed=seed,
         radius_channel=v["inputs"] == "fail_radius",
+        augment=v.get("augment", False),
     )
     pred, p_none = predict_with_none_prob(model, x[dev], cfg.batch_size)
     # coverage from this fold's training wafers only

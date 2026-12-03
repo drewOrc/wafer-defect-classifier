@@ -62,6 +62,17 @@ def predict(model: nn.Module, maps: np.ndarray, batch_size: int) -> np.ndarray:
     return predict_with_none_prob(model, maps, batch_size)[0]
 
 
+def dihedral(x: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
+    """Each sample i turned by 90 degrees t[i] % 4 times, then mirrored if t[i] >= 4."""
+    out = x.clone()
+    for k in range(8):
+        sel = t == k
+        if sel.any():
+            y = torch.rot90(x[sel], k % 4, dims=(2, 3))
+            out[sel] = torch.flip(y, dims=(3,)) if k >= 4 else y
+    return out
+
+
 def fit(
     x_train: np.ndarray,
     y_train: np.ndarray,
@@ -74,6 +85,7 @@ def fit(
     weighting: str,
     seed: int,
     radius_channel: bool = False,
+    augment: bool = False,
 ) -> tuple[nn.Module, list[dict[str, float]]]:
     """Keeps the epoch with the best validation macro-F1; test is never seen here."""
     torch.manual_seed(seed)
@@ -89,7 +101,10 @@ def fit(
         for i in range(0, len(order), batch_size):
             batch = order[i : i + batch_size]
             optimizer.zero_grad()
-            loss = loss_fn(model(to_tensor(x_train[batch])), torch.as_tensor(y_train[batch]))
+            xb = to_tensor(x_train[batch])
+            if augment:
+                xb = dihedral(xb, torch.randint(0, 8, (len(batch),), generator=gen))
+            loss = loss_fn(model(xb), torch.as_tensor(y_train[batch]))
             loss.backward()
             optimizer.step()
             total += loss.item() * len(batch)

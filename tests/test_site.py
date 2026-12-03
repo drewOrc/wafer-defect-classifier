@@ -1,0 +1,32 @@
+import json
+from pathlib import Path
+from statistics import mean
+
+ROOT = Path(__file__).resolve().parent.parent
+RESULTS = ROOT / "results"
+
+
+def _seeds(name: str) -> list[dict]:
+    return json.loads((RESULTS / name).read_text(encoding="utf-8"))["per_seed"]
+
+
+def test_case_study_numbers_match_committed_results():
+    # the page is hand-written; this keeps its numbers tied to results/
+    page = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+    base = _seeds("shift.json")
+    logreg = [
+        json.loads(p.read_text())["logreg_32px"]["macro_f1_9"]
+        for p in (RESULTS / "runs").glob("baselines_seed*.json")
+    ]
+    matched = "test_none_flagged_at_matched_detection"
+    expected = [
+        f"<b>{mean(r['validation_macro_f1_9'] for r in base):.2f}</b>",
+        f"<b>{mean(r['test_macro_f1_9'] for r in base):.2f}</b>",
+        f"<b>{mean(logreg):.2f}</b>",
+        f"{mean(r['test_macro_f1_9'] for r in base):.3f} to "
+        f"{mean(r['test_macro_f1_9_training_class_mix'] for r in base):.3f}",
+    ]
+    for name in ("shift.json", "shift_unlabeled.json", "shift_oversample.json"):
+        expected.append(f"<b>{mean(r[matched]['all'] for r in _seeds(name)):.0%}</b>")
+    for text in expected:
+        assert text in page, text

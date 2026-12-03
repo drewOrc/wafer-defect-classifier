@@ -40,11 +40,13 @@ false alarms on production-like data vary sharply by product. Before using a
 wafer-map classifier operationally, evaluate false alarms by product proxy
 and make sure normal wafers cover every product group in training.
 
-![Test false-alarm rate per die-count product proxy against its 'none' count in Training](results/figures/none_coverage_vs_false_alarm.png)
+<a href="https://droworc.github.io/wafer-defect-classifier/"><img src="results/figures/none_coverage_vs_false_alarm.png" width="420" alt="Test false-alarm rate per die-count product proxy against its 'none' count in Training"></a>
 
 Each point is a die-count product proxy. Proxies with many normal wafers in
 Training are almost never falsely flagged; proxies with none range from 0 to
 0.9, so missing coverage is a risk signal, not a sufficient cause.
+
+**[Read the case study](https://droworc.github.io/wafer-defect-classifier/)**: the story in one page, from the problem to the limits.
 
 The model outperforms simple baselines, but its test performance drops
 sharply. Error analysis suggests that incomplete coverage of normal wafers

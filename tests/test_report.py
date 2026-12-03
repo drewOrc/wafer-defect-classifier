@@ -8,6 +8,7 @@ from wm811k.report import (
     BEGIN,
     END,
     build,
+    build_dev,
     build_shift,
     input_lines,
     intervention_lines,
@@ -82,6 +83,8 @@ def test_committed_readme_matches_committed_results(monkeypatch):
             str(ROOT / "README.md"),
             "--shift-doc",
             str(ROOT / "docs" / "shift-analysis.md"),
+            "--dev-doc",
+            str(ROOT / "docs" / "model-selection.md"),
             "--check",
         ],
     )
@@ -238,3 +241,24 @@ def test_input_variant_with_best_validation_is_selected_and_compared_per_class(t
     assert "| WaferCNN, fail dies + radius, plain loss (selected on validation) |" in block
     assert "| Class | Test wafers | F1, raw map, plain loss | F1 | Precision | Recall |" in block
     assert "| none | 3 | 0.500 ± 0.141 | 0.500 ± 0.000 | 0.500 ± 0.000 | 0.500 ± 0.000 |" in block
+
+
+def test_dev_table_marks_the_selected_candidate(tmp_path):
+    from wm811k import dev
+
+    (tmp_path / "dev").mkdir()
+    for seed in (42, 43):
+        flagged = {"all": 0.2, "product not in Training": 0.3}
+        run = {
+            "variant": dev.BASELINE,
+            "seed": seed,
+            "dev": {
+                "macro_f1_8_defects": 0.5,
+                "none_flagged_matched": flagged,
+                "focus_recall": 0.3,
+                "recall": {"Scratch": 0.0},
+            },
+        }
+        (tmp_path / "dev" / f"baseline_seed{seed}.json").write_text(json.dumps(run))
+    block = build_dev(tmp_path)
+    assert "| baseline (selected) | 0.500 ± 0.000 | 0.200 ± 0.000 | 0.300 ± 0.000 |" in block

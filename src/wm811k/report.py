@@ -288,6 +288,35 @@ def build_shift(results: Path) -> str:
     return "\n".join((shift_lines(sh) + intervention_lines(results) + input_lines(results))[1:])
 
 
+def build_dev(results: Path) -> str:
+    from wm811k import dev
+
+    by_variant = dev.load_runs(results)
+    chosen = dev.select(by_variant)
+    groups = list(next(iter(by_variant.values()))[0]["dev"]["none_flagged_matched"])[1:]
+    out = [
+        "Development fold, mean ± std over seeds; 'none' flagged at 80% defect detection, "
+        "overall and by the product-proxy coverage counted from each fold's training wafers.",
+        "",
+        "| Candidate | Macro-F1 (8 defects) | 'none' flagged | "
+        + " | ".join(f"Flagged, {g}" for g in groups)
+        + " | Recall, Center / Loc / Edge-Loc / Scratch (mean) | Scratch recall |",
+        "|---" * (5 + len(groups)) + "|",
+    ]
+    for name in [n for n in dev.VARIANTS if n in by_variant]:
+        ds = [r["dev"] for r in by_variant[name]]
+        mark = " (selected)" if name == chosen else ""
+        cells = [_ms([d["none_flagged_matched"][g] for d in ds]) for g in groups]
+        out.append(
+            f"| {name}{mark} | {_ms([d['macro_f1_8_defects'] for d in ds])} "
+            f"| {_ms([d['none_flagged_matched']['all'] for d in ds])} | "
+            + " | ".join(cells)
+            + f" | {_ms([d['focus_recall'] for d in ds])} "
+            f"| {_ms([d['recall']['Scratch'] for d in ds])} |"
+        )
+    return "\n".join(out)
+
+
 def render(readme: str, block: str) -> str:
     pattern = re.compile(re.escape(BEGIN) + ".*?" + re.escape(END), re.S)
     if not pattern.search(readme):
@@ -300,11 +329,14 @@ def main() -> int:
     ap.add_argument("--results", type=Path, default=Path("results"))
     ap.add_argument("--readme", type=Path, default=Path("README.md"))
     ap.add_argument("--shift-doc", type=Path, default=Path("docs/shift-analysis.md"))
+    ap.add_argument("--dev-doc", type=Path, default=Path("docs/model-selection.md"))
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
     targets = [(args.readme, build(args.results))]
     if (args.results / "shift.json").exists():
         targets.append((args.shift_doc, build_shift(args.results)))
+    if list((args.results / "dev").glob("*_seed*.json")):
+        targets.append((args.dev_doc, build_dev(args.results)))
     stale = 0
     for path, block in targets:
         old = path.read_text(encoding="utf-8")

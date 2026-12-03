@@ -1,0 +1,145 @@
+"""Development split for model selection (docs/model-selection.md). Test is never loaded here."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from statistics import mean
+from typing import Any
+
+import numpy as np
+
+from wm811k.config import Config, load_config
+from wm811k.data import canonical_fail_maps, labeled_lots, load_arrays
+from wm811k.metrics import summarize
+from wm811k.shift import COVERAGE, MATCHED_DETECTION, false_alarm_at_detection, none_coverage
+from wm811k.train import fit, predict_with_none_prob, set_determinism, split_train_val
+
+DEV_FRACTION = 0.2
+INNER_FRACTION = 0.1
+FOCUS = ("Center", "Loc", "Edge-Loc", "Scratch")
+TIE = 0.005
+BASELINE = "baseline"
+# Candidates in the order of docs/model-selection.md; each later step adds to the previous winner.
+VARIANTS: dict[str, dict[str, Any]] = {
+    BASELINE: {"inputs": "fail_radius", "weighting": "none"},
+}
+
+
+def training_only(a: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+    """Labeled Training wafers; every Test row is dropped before anything else sees the data."""
+    keep = ~a["is_test"]
+    dies = a["w_dies"][a["w_label"] >= 0]
+    return {"X": a["X"][keep], "y": a["y"][keep], "lots": labeled_lots(a)[keep], "dies": dies[keep]}
+
+
+def dev_split(
+    y: np.ndarray, lots: np.ndarray, seed: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Train, inner validation (epoch choice only) and development fold, all whole lots."""
+    rest, dev = split_train_val(y, lots, DEV_FRACTION, seed)
+    tr, va = split_train_val(y[rest], lots[rest], INNER_FRACTION, seed)
+    return rest[tr], rest[va], dev
+
+
+def score(
+    y: np.ndarray, pred: np.ndarray, p_none: np.ndarray, groups: np.ndarray
+) -> dict[str, Any]:
+    s = summarize(y, pred)
+    none = y == 0
+    recall = {c: s["per_class"][c]["recall"] for c in FOCUS}
+    return {
+        "wafers": int(len(y)),
+        "macro_f1_8_defects": s["macro_f1_8_defects"],
+        "macro_f1_9": s["macro_f1_9"],
+        "none_flagged_matched": false_alarm_at_detection(
+            p_none, y, groups, COVERAGE, MATCHED_DETECTION
+        ),
+        "none_flagged": round(float(np.mean(pred[none] > 0)), 6) if none.any() else None,
+        "recall": recall,
+        "focus_recall": round(mean(recall.values()), 6),
+        "per_class": s["per_class"],
+    }
+
+
+def run(cfg: Config, seed: int, variant: str) -> dict[str, Any]:
+    v = VARIANTS[variant]
+    set_determinism(seed, cfg.threads)
+    d = training_only(load_arrays(cfg.arrays_path))
+    x = d["X"] if v["inputs"] == "raw" else canonical_fail_maps(d["X"])
+    y = d["y"]
+    tr, va, dev = dev_split(y, d["lots"], seed)
+    model, history = fit(
+        x[tr],
+        y[tr],
+        x[va],
+        y[va],
+        epochs=cfg.epochs,
+        batch_size=cfg.batch_size,
+        learning_rate=cfg.learning_rate,
+        weighting=v["weighting"],
+        seed=seed,
+        radius_channel=v["inputs"] == "fail_radius",
+    )
+    pred, p_none = predict_with_none_prob(model, x[dev], cfg.batch_size)
+    # coverage from this fold's training wafers only
+    groups = none_coverage(d["dies"][tr], y[tr], d["dies"][dev])
+    result = {
+        "variant": variant,
+        **v,
+        "seed": seed,
+        "wafers": {"train": int(len(tr)), "inner_validation": int(len(va)), "dev": int(len(dev))},
+        "history": history,
+        "dev": score(y[dev], pred, p_none, groups),
+    }
+    out = cfg.results_dir / "dev" / f"{variant}_seed{seed}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    return result
+
+
+def summary(runs: list[dict[str, Any]]) -> dict[str, float]:
+    devs = [r["dev"] for r in runs]
+    return {
+        "macro_f1_8_defects": mean(d["macro_f1_8_defects"] for d in devs),
+        "none_flagged_matched": mean(d["none_flagged_matched"]["all"] for d in devs),
+        "focus_recall": mean(d["focus_recall"] for d in devs),
+    }
+
+
+def select(by_variant: dict[str, list[dict[str, Any]]]) -> str:
+    """The selection rule of docs/model-selection.md; the baseline must be among the runs."""
+    s = {name: summary(runs) for name, runs in by_variant.items()}
+    limit = s[BASELINE]["none_flagged_matched"]
+    eligible = [n for n in s if s[n]["none_flagged_matched"] <= limit]
+    best = max(s[n]["macro_f1_8_defects"] for n in eligible)
+    tied = [n for n in eligible if best - s[n]["macro_f1_8_defects"] < TIE]
+    return max(sorted(tied), key=lambda n: s[n]["focus_recall"])
+
+
+def load_runs(results: Path) -> dict[str, list[dict[str, Any]]]:
+    by_variant: dict[str, list[dict[str, Any]]] = {}
+    for p in sorted((results / "dev").glob("*_seed*.json")):
+        r = json.loads(p.read_text(encoding="utf-8"))
+        by_variant.setdefault(r["variant"], []).append(r)
+    return by_variant
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", type=Path, required=True)
+    ap.add_argument("--seed", type=int, required=True)
+    ap.add_argument("--variant", choices=list(VARIANTS), default=BASELINE)
+    args = ap.parse_args()
+    r = run(load_config(args.config), args.seed, args.variant)
+    d = r["dev"]
+    print(
+        f"dev {args.variant} seed {args.seed}: macro-F1 (8) {d['macro_f1_8_defects']:.4f}, "
+        f"'none' flagged at matched detection {d['none_flagged_matched']['all']:.4f}, "
+        f"focus recall {d['focus_recall']:.4f}"
+    )
+
+
+if __name__ == "__main__":
+    main()

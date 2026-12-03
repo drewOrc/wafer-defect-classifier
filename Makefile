@@ -1,4 +1,4 @@
-.PHONY: setup lint format test smoke inputs pickle-globals prepare baselines train train-all spc shift intervention report
+.PHONY: setup lint format test smoke inputs dev pickle-globals prepare baselines train train-all spc shift intervention report
 
 CONFIG ?= configs/baseline.yaml
 SEED ?= 42
@@ -62,6 +62,12 @@ inputs:
 	set -e; for input in fail fail_radius; do \
 		for s in $(SEEDS); do $(MAKE) train SEED=$$s WEIGHTING=none INPUT=$$input; done; \
 		uv run python -m wm811k.shift --config $(CONFIG) --weighting none --input $$input; \
+	done
+
+# model selection on the development split (docs/model-selection.md); VARIANT=baseline by default
+dev:
+	set -e; for s in $(SEEDS); do \
+		uv run python -m wm811k.dev --config $(CONFIG) --seed $$s --variant $(or $(VARIANT),baseline); \
 	done
 
 smoke:

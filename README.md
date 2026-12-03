@@ -51,7 +51,7 @@ cannot establish causality.
   noise, and the gain is about the same on proxies Training never saw.
 
 Tables and the coverage plot: [docs/shift-analysis.md](docs/shift-analysis.md).
-Open question: [#3](https://github.com/drewOrc/wafer-defect-classifier/issues/3).
+Open question: [#7](https://github.com/drewOrc/wafer-defect-classifier/issues/7).
 
 ## From pattern to process step
 

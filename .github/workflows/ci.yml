@@ -55,3 +55,6 @@ jobs:
         run: |
           uv sync --locked --no-install-project
           uv run --no-sync pytest -q
+
+      - name: Built wheel installs into a clean environment and its CLIs start
+        run: scripts/wheel_smoke.sh

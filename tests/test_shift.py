@@ -3,6 +3,7 @@ import pytest
 from sklearn.metrics import f1_score
 
 from wm811k.shift import (
+    coverage_points,
     f1_from_confusion,
     false_alarm_at_detection,
     fully_labeled_lot,
@@ -133,3 +134,18 @@ def test_false_alarm_at_detection_uses_one_threshold_across_groups():
     groups = np.array([0, 0, 0, 0, 0, 0, 0, 1, 1])
     out = false_alarm_at_detection(p, y, groups, ("a", "b", "c"), 0.8)
     assert out == {"all": 0.5, "a": 0.5, "b": 0.5, "c": None}
+
+
+def test_coverage_points_one_per_proxy_with_enough_test_none():
+    train_dies = np.array([100, 100, 100, 200])
+    train_y = np.array([0, 0, 3, 0])
+    test_dies = np.array([100, 100, 100, 200, 300, 300])
+    test_y = np.array([0, 0, 2, 0, 0, 0])
+    flagged = np.array([1.0, 0.0, 1.0, 0.5, 1.0, 1.0])
+    pts = coverage_points(train_dies, train_y, test_dies, test_y, flagged, min_test_none=2)
+    assert pts == {
+        "dies": [100, 300],
+        "training_none": [2, 0],
+        "test_none": [2, 2],
+        "false_alarm": [0.5, 1.0],
+    }

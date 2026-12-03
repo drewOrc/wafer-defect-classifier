@@ -1,4 +1,4 @@
-.PHONY: setup lint format test pickle-globals prepare baselines train train-all spc shift intervention report
+.PHONY: setup lint format test smoke pickle-globals prepare baselines train train-all spc shift intervention report
 
 CONFIG ?= configs/baseline.yaml
 SEED ?= 42
@@ -58,5 +58,8 @@ intervention:
 	done
 
 # README results block from results/*.json; `make test` fails while it is stale.
+smoke:
+	scripts/wheel_smoke.sh
+
 report:
 	uv run python -m wm811k.report

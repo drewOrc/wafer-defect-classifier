@@ -33,34 +33,30 @@ Per-class test F1 of the selected CNN:
 SPC over 46,293 lots: the p-chart flags 96.6% of lots, the Laney p' chart 5.1% (sigma_z = 31.3, lot-to-lot spread about 31 times binomial). Of the labeled wafers on Laney-flagged lots, 24% are 'none'.
 <!-- END RESULTS -->
 
-The CNN beats both baselines, but scores far lower on test than on
-validation: many test 'none' wafers are flagged as a defect, and most real
-Center, Loc and Scratch wafers are missed (confusion matrices in
-`results/figures/`).
+The model outperforms simple baselines, but its test performance drops
+sharply. Error analysis suggests that incomplete coverage of normal wafers
+across product proxies contributes to false alarms; the available data
+cannot establish causality.
 
-What explains the drop ([docs/shift-analysis.md](docs/shift-analysis.md)):
-
-- Finding: false alarms follow how well Training covered the product.
-  Most Training lots were labeled only in part, and 70% of Training's
-  defect wafers come from products with no 'none' example; test 'none'
-  wafers on those products are flagged far more often.
+- Finding: test 'none' wafers are flagged far more often when their
+  die-count product proxy had few or no 'none' wafers in Training. Most
+  Training lots were labeled only in part, and 70% of Training's defect
+  wafers come from proxies with no 'none' example.
 - Experiment: retrain with the unlabeled wafers of Training lots added as
   'none', against a control that adds the same number of existing 'none'
-  wafers, three seeds each, and compare at the same defect detection rate.
+  wafers; three seeds each, compared at the same defect detection rate.
 - Result: false alarms on test 'none' wafers drop from 31% to 20%, lower in
   every seed.
-- Not yet causal: the gain is about the same on products Training never
-  saw as on the products that lacked 'none' examples, and the unlabeled
-  wafers add label noise
-  ([#3](https://github.com/drewOrc/wafer-defect-classifier/issues/3)).
+- Not causal yet: the change mixes proxy coverage, class mix and label
+  noise, and the gain is about the same on proxies Training never saw.
+
+Tables and the coverage plot: [docs/shift-analysis.md](docs/shift-analysis.md).
+Open question: [#3](https://github.com/drewOrc/wafer-defect-classifier/issues/3).
 
 ## From pattern to process step
 
-Published papers name candidate process steps for each pattern (for
-example thermal steps for Edge-Ring, mechanical contact for Scratch), but
-they often disagree, and none of the sources could be traced to an opened
-failure-analysis study. [docs/pattern-to-process.md](docs/pattern-to-process.md)
-lists them as hypotheses, with sources and a confidence level per pattern.
+See [docs/pattern-to-process.md](docs/pattern-to-process.md) for sourced,
+non-diagnostic hypotheses.
 
 ## Method
 

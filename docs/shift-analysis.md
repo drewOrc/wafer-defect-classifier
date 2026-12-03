@@ -1,8 +1,21 @@
 # Validation-to-test drop
 
 The plain-loss CNN scores 0.719 macro-F1 on validation and 0.406 on test.
-This page collects the checks on why. How each number is computed:
+This page collects the checks on why. "Product" here always means a
+die-count product proxy: wafers with the same number of dies are treated as
+one product. WM-811K has no real product identifier. How each number is computed:
 [methodology.md](methodology.md#validation-to-test-drop).
+
+## Coverage plot
+
+![Test false-alarm rate per die-count proxy against its 'none' count in Training](../results/figures/none_coverage_vs_false_alarm.png)
+
+Plain-loss CNN, flag rate averaged over seeds 42, 43, 44; 74 proxies with at
+least 30 test 'none' wafers, holding 109,999 of the 110,701. The four
+proxies with 1,000 or more Training 'none' wafers all sit near zero.
+Proxies with no Training 'none' wafer spread from 0 to 0.9 (median 0.24),
+so missing coverage does not by itself predict false alarms; the plot
+shows a ceiling set by coverage more than a steady trend.
 
 ## Results
 
@@ -74,8 +87,8 @@ What the checks show:
   only as defect wafers are flagged more often than products it never
   saw. Training's 'none' wafers come mostly from
   a handful of products, and most of its defect wafers come from products
-  with no 'none' wafer at all, so the product itself carries label
-  information that the CNN appears to use. On the well-covered products it
+  with no 'none' wafer at all, so the proxy carries label information the
+  CNN may be using. On the well-covered products it
   leans the other way and misses more real defects.
 - That imbalance comes from how the splits were labeled: most Training
   lots have only some wafers labeled, most Test lots have every wafer

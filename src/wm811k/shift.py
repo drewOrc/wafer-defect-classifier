@@ -15,6 +15,7 @@ from wm811k.data import load_arrays
 from wm811k.train import EXTRA_NONE, predictions_path, run_name
 
 SEEDS = (42, 43, 44)
+MIN_TEST_NONE = 30  # fewer test 'none' wafers per proxy make the rate too noisy to plot
 # share of test defect wafers flagged as some defect at which arms are compared
 MATCHED_DETECTION = 0.8
 
@@ -73,6 +74,56 @@ def false_alarm_at_detection(
         g = none & (groups == i)
         out[name] = _share(int((flagged & g).sum()), int(g.sum()))
     return out
+
+
+def coverage_points(
+    train_dies: np.ndarray,
+    train_y: np.ndarray,
+    test_dies: np.ndarray,
+    test_y: np.ndarray,
+    flagged: np.ndarray,
+    min_test_none: int,
+) -> dict[str, list[int] | list[float]]:
+    """One point per die-count proxy with at least `min_test_none` test 'none' wafers: its
+    Training 'none' count and the share of its test 'none' wafers flagged (`flagged` per
+    test wafer, e.g. averaged over seeds)."""
+    none = test_y == 0
+    proxies, test_n = np.unique(test_dies[none], return_counts=True)
+    keep = test_n >= min_test_none
+    proxies, test_n = proxies[keep], test_n[keep]
+    train_none = train_dies[train_y == 0]
+    return {
+        "dies": [int(p) for p in proxies],
+        "training_none": [int((train_none == p).sum()) for p in proxies],
+        "test_none": [int(n) for n in test_n],
+        "false_alarm": [round(float(flagged[none & (test_dies == p)].mean()), 6) for p in proxies],
+    }
+
+
+def plot_coverage(points: dict[str, list[int] | list[float]], path: Path) -> None:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(7, 4.5))
+    ax.scatter(
+        points["training_none"],
+        points["false_alarm"],
+        s=[max(8, n / 40) for n in points["test_none"]],
+        alpha=0.5,
+        edgecolors="none",
+    )
+    ax.set_xscale("symlog", linthresh=1)
+    ax.set_xlim(left=-0.3)
+    ax.set_ylim(-0.02, 1.02)
+    ax.set_xlabel("'none' wafers of this die-count proxy in Training (0, then log scale)")
+    ax.set_ylabel("test 'none' wafers flagged as a defect")
+    ax.set_title("One point per die-count proxy; size = test 'none' wafers")
+    fig.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
 
 
 def fully_labeled_lot(w_lot: np.ndarray, w_label: np.ndarray) -> np.ndarray:
@@ -205,6 +256,7 @@ def run(
             "training_median": _median(pattern_strength(x[~is_test & (y == c)], pattern)),
             "test_median": _median(strength[pattern]),
         }
+    flagged_by_seed: list[np.ndarray] = []
     for seed in seeds:
         run_file = cfg.results_dir / "runs" / f"{run_name(weighting, seed, extra_none)}.json"
         r = json.loads(run_file.read_text(encoding="utf-8"))
@@ -214,6 +266,7 @@ def run(
             va, val_pred = f["val_index"], f["val"].astype(np.int64)
         if len(pred) != len(y_test):
             raise ValueError(f"seed {seed}: {len(pred)} predictions for {len(y_test)} test wafers")
+        flagged_by_seed.append(pred[y_test == 0] > 0)
         matched = (
             {}
             if p_none is None
@@ -255,6 +308,14 @@ def run(
                 },
             }
         )
+    if extra_none == "none":
+        flagged = np.zeros(len(y_test))
+        flagged[y_test == 0] = np.mean(flagged_by_seed, axis=0)
+        points = coverage_points(
+            dies[~is_test], y[~is_test], dies[is_test], y_test, flagged, MIN_TEST_NONE
+        )
+        out["none_coverage_points"] = points
+        plot_coverage(points, cfg.results_dir / "figures" / "none_coverage_vs_false_alarm.png")
     return out
 
 

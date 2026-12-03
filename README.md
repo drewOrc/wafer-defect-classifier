@@ -15,22 +15,24 @@ Labeled wafers: 54,355 Training, 118,595 Test; 'none' is 68% of Training and 93%
 |---|---|---|---|
 | Majority class | n/a | 0.107 ± 0.000 | 0.000 ± 0.000 |
 | Logistic regression | n/a | 0.256 ± 0.002 | 0.187 ± 0.002 |
-| WaferCNN, class-weighted loss | 0.713 ± 0.029 | 0.416 ± 0.032 | 0.354 ± 0.045 |
-| WaferCNN, plain loss (selected on validation) | 0.719 ± 0.035 | 0.406 ± 0.023 | 0.347 ± 0.028 |
+| WaferCNN, raw map, class-weighted loss | 0.713 ± 0.029 | 0.416 ± 0.032 | 0.354 ± 0.045 |
+| WaferCNN, raw map, plain loss | 0.719 ± 0.035 | 0.406 ± 0.023 | 0.347 ± 0.028 |
+| WaferCNN, fail dies only, plain loss | 0.681 ± 0.033 | 0.398 ± 0.016 | 0.326 ± 0.018 |
+| WaferCNN, fail dies + radius, plain loss (selected on validation) | 0.731 ± 0.032 | 0.496 ± 0.036 | 0.436 ± 0.040 |
 
-Per-class test F1 of the selected CNN:
+Per-class test results of the selected CNN (WaferCNN, fail dies + radius, plain loss):
 
-| Class | Test wafers | F1 |
-|---|---|---|
-| none | 110,701 | 0.880 ± 0.019 |
-| Center | 832 | 0.045 ± 0.012 |
-| Donut | 146 | 0.247 ± 0.119 |
-| Edge-Loc | 2,772 | 0.214 ± 0.082 |
-| Edge-Ring | 1,126 | 0.625 ± 0.126 |
-| Loc | 1,973 | 0.111 ± 0.009 |
-| Near-full | 95 | 0.866 ± 0.012 |
-| Random | 257 | 0.667 ± 0.048 |
-| Scratch | 693 | 0.000 ± 0.000 |
+| Class | Test wafers | F1, raw map, plain loss | F1 | Precision | Recall |
+|---|---|---|---|---|---|
+| none | 110,701 | 0.880 ± 0.019 | 0.977 ± 0.001 | 0.963 ± 0.009 | 0.991 ± 0.009 |
+| Center | 832 | 0.045 ± 0.012 | 0.288 ± 0.107 | 0.581 ± 0.254 | 0.234 ± 0.167 |
+| Donut | 146 | 0.247 ± 0.119 | 0.431 ± 0.046 | 0.604 ± 0.079 | 0.345 ± 0.073 |
+| Edge-Loc | 2,772 | 0.214 ± 0.082 | 0.450 ± 0.068 | 0.614 ± 0.163 | 0.402 ± 0.168 |
+| Edge-Ring | 1,126 | 0.625 ± 0.126 | 0.679 ± 0.052 | 0.883 ± 0.114 | 0.570 ± 0.132 |
+| Loc | 1,973 | 0.111 ± 0.009 | 0.282 ± 0.105 | 0.506 ± 0.108 | 0.220 ± 0.118 |
+| Near-full | 95 | 0.866 ± 0.012 | 0.689 ± 0.217 | 0.909 ± 0.036 | 0.600 ± 0.314 |
+| Random | 257 | 0.667 ± 0.048 | 0.667 ± 0.058 | 0.648 ± 0.029 | 0.702 ± 0.145 |
+| Scratch | 693 | 0.000 ± 0.000 | 0.001 ± 0.002 | 0.005 ± 0.009 | 0.000 ± 0.001 |
 
 SPC over 46,293 lots: the p-chart flags 96.6% of lots, the Laney p' chart 5.1% (sigma_z = 31.3, lot-to-lot spread about 31 times binomial). Of the labeled wafers on Laney-flagged lots, 24% are 'none'.
 <!-- END RESULTS -->
@@ -67,7 +69,10 @@ cannot establish causality.
 - Follow-up: removing the wafer outline from the input (fail dies plus a
   fixed radius channel, chosen on validation) raises test macro-F1 from
   0.41 to 0.50 and removes the extra false alarms on proxies Training saw
-  only as defects; well-covered proxies are still flagged least.
+  only as defects; well-covered proxies are still flagged least. It is
+  now the baseline. Its remaining errors are mostly missed defects: 67% of
+  Center, 64% of Loc and 85% of Scratch test wafers are called 'none'
+  (`results/figures/confusion_cnn_none_input_fail_radius_pooled.png`).
 
 Full tables and reading: [docs/shift-analysis.md](docs/shift-analysis.md).
 Open question: [#7](https://github.com/drewOrc/wafer-defect-classifier/issues/7).
@@ -110,6 +115,7 @@ Download the WM-811K zip from Kaggle (see below) and put it at
 make setup
 make prepare     # checks the file's SHA-256 and counts, writes data/wm811k_64.npz
 make train-all   # baselines and CNN, 2 settings x 3 seeds; about 45 min on a 10-core CPU
+make inputs      # CNN on the fail-die inputs, 2 inputs x 3 seeds; about 45 min
 make spc
 make report      # regenerates the results block above
 ```

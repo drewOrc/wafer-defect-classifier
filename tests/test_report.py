@@ -23,7 +23,7 @@ def _metrics(f1: float) -> dict:
         "n": 10,
         "macro_f1_9": f1,
         "macro_f1_8_defects": f1 / 2,
-        "per_class": {c: {"f1": f1, "support": 3} for c in CLASSES},
+        "per_class": {c: {"f1": f1, "precision": f1, "recall": f1, "support": 3} for c in CLASSES},
     }
 
 
@@ -56,7 +56,8 @@ def test_build_reports_mean_std_and_selects_on_validation(tmp_path):
     block = build(tmp_path)
     # plain: val 0.5 and 0.7 (mean 0.6); weighted: 0.6 and 0.6 (mean 0.6) -> tie keeps first
     assert "| Majority class | n/a | 0.100 ± 0.000 | 0.050 ± 0.000 |" in block
-    assert "| WaferCNN, plain loss | 0.600 ± 0.141 | 0.500 ± 0.141 | 0.250 ± 0.071 |" in block
+    row = "| WaferCNN, raw map, plain loss | 0.600 ± 0.141 | 0.500 ± 0.141 | 0.250 ± 0.071 |"
+    assert row in block
     assert block.count("(selected on validation)") == 1
     assert "'none' is 20% of Training and 58% of Test" in block
 
@@ -217,3 +218,23 @@ def test_input_ablation_table_needs_all_three_inputs(tmp_path):
         "| Fail dies plus a fixed radius channel | 0.700 ± 0.000 | 0.400 ± 0.000 | 0.200 ± 0.000 "
         "| 0.200 ± 0.000 | 0.300 ± 0.000 | 0.100 ± 0.000 | 0.000 ± 0.000 |"
     )
+
+
+def test_input_variant_with_best_validation_is_selected_and_compared_per_class(tmp_path):
+    _write_runs(tmp_path)
+    for seed in (42, 43):
+        (tmp_path / "runs" / f"cnn_none_input_fail_radius_seed{seed}.json").write_text(
+            json.dumps(
+                {
+                    "seed": seed,
+                    "class_weighting": "none",
+                    "input": "fail_radius",
+                    "validation": _metrics(0.8),
+                    "test": _metrics(0.5),
+                }
+            )
+        )
+    block = build(tmp_path)
+    assert "| WaferCNN, fail dies + radius, plain loss (selected on validation) |" in block
+    assert "| Class | Test wafers | F1, raw map, plain loss | F1 | Precision | Recall |" in block
+    assert "| none | 3 | 0.500 ± 0.141 | 0.500 ± 0.000 | 0.500 ± 0.000 | 0.500 ± 0.000 |" in block

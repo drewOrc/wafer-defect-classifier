@@ -194,23 +194,31 @@ def input_lines(results: Path) -> list[str]:
     return out
 
 
+INPUT_LABEL = {"raw": "raw map", "fail": "fail dies only", "fail_radius": "fail dies + radius"}
+
+
 def build(results: Path) -> str:
-    # intervention and input-ablation runs are reported in their own tables
+    # intervention runs are reported in their own table
     cnn_files = list((results / "runs").glob("cnn_*_seed*.json"))
-    cnn = [r for r in _load(cnn_files) if "extra_none" not in r and "input" not in r]
+    cnn = [r for r in _load(cnn_files) if "extra_none" not in r]
     base = _load(list((results / "runs").glob("baselines_seed*.json")))
     if not cnn or not base:
         raise SystemExit(f"no run files under {results / 'runs'}")
-    by_setting: dict[str, list[dict]] = {}
+    by_setting: dict[tuple[str, str], list[dict]] = {}
     for r in cnn:
-        by_setting.setdefault(r["class_weighting"], []).append(r)
+        by_setting.setdefault((r.get("input", "raw"), r["class_weighting"]), []).append(r)
+    order = sorted(by_setting, key=lambda k: (list(INPUT_LABEL).index(k[0]), k[1]))
     seeds = sorted({r["seed"] for r in cnn})
 
+    def label(setting: tuple[str, str]) -> str:
+        loss = "plain loss" if setting[1] == "none" else "class-weighted loss"
+        return f"WaferCNN, {INPUT_LABEL[setting[0]]}, {loss}"
+
     # chosen on validation only, as in docs/methodology.md
-    def val_mean(setting: str) -> float:
+    def val_mean(setting: tuple[str, str]) -> float:
         return mean(r["validation"]["macro_f1_9"] for r in by_setting[setting])
 
-    chosen = max(sorted(by_setting), key=val_mean)
+    chosen = max(order, key=val_mean)
 
     summary = json.loads((results / "data_summary.json").read_text(encoding="utf-8"))
     pc = summary["per_class"]
@@ -229,27 +237,35 @@ def build(results: Path) -> str:
             f"| {name} | n/a | {_ms([b[key]['macro_f1_9'] for b in base])} "
             f"| {_ms([b[key]['macro_f1_8_defects'] for b in base])} |"
         )
-    for setting in sorted(by_setting):
+    for setting in order:
         rs = by_setting[setting]
-        label = "plain loss" if setting == "none" else "class-weighted loss"
         mark = " (selected on validation)" if setting == chosen else ""
         lines.append(
-            f"| WaferCNN, {label}{mark} | {_ms([r['validation']['macro_f1_9'] for r in rs])} "
+            f"| {label(setting)}{mark} | {_ms([r['validation']['macro_f1_9'] for r in rs])} "
             f"| {_ms([r['test']['macro_f1_9'] for r in rs])} "
             f"| {_ms([r['test']['macro_f1_8_defects'] for r in rs])} |"
         )
     rs = by_setting[chosen]
+    old = by_setting.get(("raw", "none"))
+    compare = old is not None and chosen != ("raw", "none")
     lines += [
         "",
-        "Per-class test F1 of the selected CNN:",
+        f"Per-class test results of the selected CNN ({label(chosen)}):",
         "",
-        "| Class | Test wafers | F1 |",
-        "|---|---|---|",
+        "| Class | Test wafers | "
+        + ("F1, raw map, plain loss | " if compare else "")
+        + "F1 | Precision | Recall |",
+        "|---|---|" + ("---|" if compare else "") + "---|---|---|",
     ]
+
+    def cls(runs: list[dict], c: str, key: str) -> str:
+        return _ms([r["test"]["per_class"][c][key] for r in runs])
+
     for c in CLASSES:
+        prev = f"{cls(old, c, 'f1')} | " if compare else ""
         lines.append(
-            f"| {c} | {rs[0]['test']['per_class'][c]['support']:,} "
-            f"| {_ms([r['test']['per_class'][c]['f1'] for r in rs])} |"
+            f"| {c} | {rs[0]['test']['per_class'][c]['support']:,} | {prev}"
+            f"{cls(rs, c, 'f1')} | {cls(rs, c, 'precision')} | {cls(rs, c, 'recall')} |"
         )
     spc_path = results / "spc.json"
     if spc_path.exists():

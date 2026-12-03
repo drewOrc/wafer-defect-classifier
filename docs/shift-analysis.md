@@ -154,3 +154,10 @@ scores highest; test was scored once per input:
 - Fail dies alone, without the radius channel, scores lower on validation
   and does not improve test macro-F1: the CNN needs to know where on the
   wafer a fail die sits, which the outline used to tell it.
+- With the outline gone, the errors change kind. Per class, precision rises
+  more than recall: Edge-Loc and Loc recall fall (0.60 to 0.40, 0.36 to
+  0.22) and Near-full falls from 0.87 to 0.69 F1, while Center recall
+  rises from 0.03 to 0.23. In the pooled confusion matrix
+  (`results/figures/confusion_cnn_none_input_fail_radius_pooled.png`) most
+  remaining errors are defects called 'none': 67% of Center, 64% of Loc,
+  53% of Edge-Loc, 85% of Scratch. Donut is confused with Loc (41%).

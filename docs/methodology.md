@@ -37,7 +37,7 @@ The dataset's own Training / Test split, which shares no lot between the
 two sides (5,809 Training lots, 4,953 Test lots) and has a different
 product mix. Validation follows the same rule: about 10 % of Training,
 chosen as whole lots (`StratifiedGroupKFold`, seeded), so no lot is in both
-training and validation. Model selection (best epoch, imbalance setting)
+training and validation. Model selection (best epoch, imbalance setting, input)
 uses validation only; the test set is scored once per run.
 
 ## Preprocessing
@@ -52,6 +52,15 @@ one of the values 0, 1, 2, then scaled to [0, 1] as one input channel.
 | Majority class | none | always predicts the most frequent training class |
 | Logistic regression | 32 x 32 map, flattened | scikit-learn, L2, `max_iter=1000` |
 | WaferCNN | 64 x 64 map | 3 conv blocks (16, 32, 64 channels) with batch norm and max pooling, global average pooling, linear head; 24,105 parameters; Adam |
+
+## Input
+
+Three inputs, chosen on validation like the imbalance setting: the raw map;
+fail dies only, cropped to the wafer's extent and resized back to 64 x 64
+(`canonical_fail_maps`), which removes the outline and pass-die grid; and
+the same plus a radius channel added inside the model, identical for every
+wafer, so position is available without the outline. `make inputs` trains
+the two fail-die inputs with the plain loss.
 
 ## Class imbalance
 

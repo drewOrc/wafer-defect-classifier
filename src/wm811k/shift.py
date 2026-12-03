@@ -12,6 +12,7 @@ import numpy as np
 from wm811k import CLASSES
 from wm811k.config import Config, load_config
 from wm811k.data import load_arrays
+from wm811k.metrics import plot_confusion
 from wm811k.train import EXTRA_NONE, INPUTS, predictions_path, run_name
 
 SEEDS = (42, 43, 44)
@@ -262,6 +263,7 @@ def run(
             "test_median": _median(strength[pattern]),
         }
     flagged_by_seed: list[np.ndarray] = []
+    confusions: list[np.ndarray] = []
     for seed in seeds:
         name = run_name(weighting, seed, extra_none, inputs)
         run_file = cfg.results_dir / "runs" / f"{name}.json"
@@ -274,6 +276,7 @@ def run(
         if len(pred) != len(y_test):
             raise ValueError(f"seed {seed}: {len(pred)} predictions for {len(y_test)} test wafers")
         flagged_by_seed.append(pred[y_test == 0] > 0)
+        confusions.append(np.asarray(r["test"]["confusion"]))
         matched = (
             {}
             if p_none is None
@@ -318,6 +321,12 @@ def run(
                 },
             }
         )
+    pooled = run_name(weighting, 0, extra_none, inputs).removesuffix("_seed0")
+    plot_confusion(
+        np.sum(confusions, axis=0).tolist(),
+        f"{pooled}, test, seeds {', '.join(map(str, seeds))} pooled",
+        cfg.results_dir / "figures" / f"confusion_{pooled}_pooled.png",
+    )
     if extra_none == "none" and inputs == "raw":
         flagged = np.zeros(len(y_test))
         flagged[y_test == 0] = np.mean(flagged_by_seed, axis=0)

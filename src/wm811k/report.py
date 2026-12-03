@@ -1,4 +1,6 @@
-"""README results block from results/*.json. `--check` exits 1 when the README is stale."""
+"""Results blocks in README and docs/shift-analysis.md from results/*.json.
+
+`--check` exits 1 when either file is stale."""
 
 from __future__ import annotations
 
@@ -211,10 +213,6 @@ def build(results: Path) -> str:
             f"| {c} | {rs[0]['test']['per_class'][c]['support']:,} "
             f"| {_ms([r['test']['per_class'][c]['f1'] for r in rs])} |"
         )
-    shift_path = results / "shift.json"
-    if shift_path.exists():
-        lines += shift_lines(json.loads(shift_path.read_text(encoding="utf-8")))
-    lines += intervention_lines(results)
     spc_path = results / "spc.json"
     if spc_path.exists():
         s = json.loads(spc_path.read_text(encoding="utf-8"))
@@ -231,6 +229,11 @@ def build(results: Path) -> str:
     return "\n".join(lines)
 
 
+def build_shift(results: Path) -> str:
+    sh = json.loads((results / "shift.json").read_text(encoding="utf-8"))
+    return "\n".join((shift_lines(sh) + intervention_lines(results))[1:])
+
+
 def render(readme: str, block: str) -> str:
     pattern = re.compile(re.escape(BEGIN) + ".*?" + re.escape(END), re.S)
     if not pattern.search(readme):
@@ -242,19 +245,25 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--results", type=Path, default=Path("results"))
     ap.add_argument("--readme", type=Path, default=Path("README.md"))
+    ap.add_argument("--shift-doc", type=Path, default=Path("docs/shift-analysis.md"))
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
-    old = args.readme.read_text(encoding="utf-8")
-    new = render(old, build(args.results))
-    if args.check:
-        if new != old:
-            print("README results block is stale; run `make report`")
-            return 1
-        print("README results block is current")
-        return 0
-    args.readme.write_text(new, encoding="utf-8")
-    print(f"wrote results block to {args.readme}")
-    return 0
+    targets = [(args.readme, build(args.results))]
+    if (args.results / "shift.json").exists():
+        targets.append((args.shift_doc, build_shift(args.results)))
+    stale = 0
+    for path, block in targets:
+        old = path.read_text(encoding="utf-8")
+        new = render(old, block)
+        if not args.check:
+            path.write_text(new, encoding="utf-8")
+            print(f"wrote results block to {path}")
+        elif new != old:
+            print(f"{path} results block is stale; run `make report`")
+            stale = 1
+        else:
+            print(f"{path} results block is current")
+    return stale
 
 
 if __name__ == "__main__":

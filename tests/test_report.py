@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from wm811k import CLASSES
-from wm811k.report import BEGIN, END, build, intervention_lines, main, render
+from wm811k.report import BEGIN, END, build, build_shift, intervention_lines, main, render
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -70,6 +70,8 @@ def test_committed_readme_matches_committed_results(monkeypatch):
             str(ROOT / "results"),
             "--readme",
             str(ROOT / "README.md"),
+            "--shift-doc",
+            str(ROOT / "docs" / "shift-analysis.md"),
             "--check",
         ],
     )
@@ -128,7 +130,8 @@ def test_shift_section_reports_groups_labeling_and_strength(tmp_path):
             }
         )
     )
-    block = build(tmp_path)
+    assert "Checks on the validation" not in build(tmp_path)  # README stays short
+    block = build_shift(tmp_path)
     assert "| Test, rescored as if it had Training's class mix | 0.500 ± 0.000 |" in block
     row = "| Test, in Training as defect wafers only | 5 | 0.100 ± 0.000 | 0.400 ± 0.000 |"
     assert row in block

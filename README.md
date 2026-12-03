@@ -54,6 +54,14 @@ What explains the drop ([docs/shift-analysis.md](docs/shift-analysis.md)):
   wafers add label noise
   ([#3](https://github.com/drewOrc/wafer-defect-classifier/issues/3)).
 
+## From pattern to process step
+
+Published papers name candidate process steps for each pattern (for
+example thermal steps for Edge-Ring, mechanical contact for Scratch), but
+they often disagree, and none of the sources could be traced to an opened
+failure-analysis study. [docs/pattern-to-process.md](docs/pattern-to-process.md)
+lists them as hypotheses, with sources and a confidence level per pattern.
+
 ## Method
 
 - The dataset's own Training / Test split, which shares no lot between

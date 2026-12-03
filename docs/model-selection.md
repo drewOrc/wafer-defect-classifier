@@ -75,7 +75,9 @@ Development fold, mean ± std over seeds; 'none' flagged at 80% defect detection
 | Candidate | Macro-F1 (8 defects) | 'none' flagged | Flagged, product not in Training | Flagged, in Training as defect wafers only | Flagged, in Training with 1 to 999 'none' wafers | Flagged, in Training with 1,000 or more 'none' wafers | Recall, Center / Loc / Edge-Loc / Scratch (mean) | Scratch recall |
 |---|---|---|---|---|---|---|---|---|
 | baseline | 0.546 ± 0.050 | 0.002 ± 0.001 | 0.002 ± 0.001 | n/a | n/a | n/a | 0.468 ± 0.062 | 0.003 ± 0.006 |
-| augment (selected) | 0.578 ± 0.076 | 0.006 ± 0.007 | 0.006 ± 0.007 | n/a | n/a | n/a | 0.450 ± 0.051 | 0.017 ± 0.021 |
+| augment | 0.578 ± 0.076 | 0.006 ± 0.007 | 0.006 ± 0.007 | n/a | n/a | n/a | 0.450 ± 0.051 | 0.017 ± 0.021 |
+| augment_focal | 0.603 ± 0.042 | 0.002 ± 0.001 | 0.002 ± 0.001 | n/a | n/a | n/a | 0.478 ± 0.038 | 0.013 ± 0.015 |
+| augment_inv_sqrt (selected) | 0.665 ± 0.051 | 0.020 ± 0.030 | 0.020 ± 0.030 | n/a | n/a | n/a | 0.526 ± 0.038 | 0.267 ± 0.074 |
 <!-- END RESULTS -->
 
 What the baseline shows on this split:
@@ -105,3 +107,16 @@ random multiple of 90 degrees and mirrored half the time):
 - Scratch stays near zero (0.017).
 - The best epoch is the last or second to last on every fold, so ten
   epochs are probably too few with augmentation.
+
+Step 3, loss on top of augmentation (focal loss with gamma 2, and cross
+entropy weighted by the inverse square root of class frequency):
+
+- Class-weighted loss is selected: 8-defect macro-F1 0.665 against 0.578
+  for augmentation alone, higher on all three folds (0.72, 0.62, 0.65
+  against 0.66, 0.51, 0.57). Scratch recall rises from 0.02 to 0.27, the
+  first setting that finds Scratch at all; Loc and Edge-Ring F1 also rise.
+- It passes the false-alarm limit narrowly: 2.0% against 2.18%, and one
+  fold alone is at 5.4%. A rerun with other seeds could land on either
+  side of the limit.
+- Focal loss is eligible (0.2%) and better than augmentation alone (0.603)
+  but below the class-weighted loss; Scratch stays near zero.

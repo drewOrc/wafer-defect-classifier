@@ -1,6 +1,8 @@
 # wafer-defect-classifier
 
-Compares a small CNN with simple baselines for classifying defect patterns
+This project started as a classifier benchmark and became an investigation
+into why good validation scores can fail on production-like data. It
+compares a small CNN with simple baselines for classifying defect patterns
 on WM-811K wafer maps, and explores lot-level fail-rate analysis with
 p-charts.
 
@@ -33,6 +35,17 @@ Per-class test F1 of the selected CNN:
 SPC over 46,293 lots: the p-chart flags 96.6% of lots, the Laney p' chart 5.1% (sigma_z = 31.3, lot-to-lot spread about 31 times binomial). Of the labeled wafers on Laney-flagged lots, 24% are 'none'.
 <!-- END RESULTS -->
 
+**Practical takeaway:** a model can look strong on validation while its
+false alarms on production-like data vary sharply by product. Before using a
+wafer-map classifier operationally, evaluate false alarms by product proxy
+and make sure normal wafers cover every product group in training.
+
+![Test false-alarm rate per die-count product proxy against its 'none' count in Training](results/figures/none_coverage_vs_false_alarm.png)
+
+Each point is a die-count product proxy. Proxies with many normal wafers in
+Training are almost never falsely flagged; proxies with none range from 0 to
+0.9, so missing coverage is a risk signal, not a sufficient cause.
+
 The model outperforms simple baselines, but its test performance drops
 sharply. Error analysis suggests that incomplete coverage of normal wafers
 across product proxies contributes to false alarms; the available data
@@ -50,7 +63,7 @@ cannot establish causality.
 - Not causal yet: the change mixes proxy coverage, class mix and label
   noise, and the gain is about the same on proxies Training never saw.
 
-Tables and the coverage plot: [docs/shift-analysis.md](docs/shift-analysis.md).
+Full tables and reading: [docs/shift-analysis.md](docs/shift-analysis.md).
 Open question: [#7](https://github.com/drewOrc/wafer-defect-classifier/issues/7).
 
 ## From pattern to process step

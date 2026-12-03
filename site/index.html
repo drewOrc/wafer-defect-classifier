@@ -7,132 +7,147 @@
 <meta name="description" content="Why a wafer-map defect classifier that scores 0.72 on validation drops to 0.41 on test, and what that means before deployment.">
 <style>
   :root {
-    --bg: #fbfaf7; --fg: #1d1d1b; --muted: #5d5b55; --rule: #e3e0d8;
-    --accent: #1f5f8b; --card: #ffffff; --callout: #eef4f8;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #151514; --fg: #ecebe6; --muted: #a6a39b; --rule: #33322f;
-      --accent: #7fb6dc; --card: #1e1e1c; --callout: #1b2730;
-    }
+    --bg: #000; --panel: #0f0f0f; --line: #2a2e39; --grid: #1e222d;
+    --fg: #d1d4dc; --strong: #f0f3fa; --muted: #868993;
+    --red: #f23645; --green: #22ab94; --purple: #ab47bc; --blue: #2962ff;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0; background: var(--bg); color: var(--fg);
-    font: 17px/1.65 Georgia, "Iowan Old Style", "Times New Roman", serif;
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif;
   }
-  main { max-width: 720px; margin: 0 auto; padding: 48px 16px 80px; }
-  header p.kicker {
-    font: 600 13px/1.4 system-ui, sans-serif; letter-spacing: .08em;
-    text-transform: uppercase; color: var(--muted); margin: 0 0 12px;
+  main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 80px; }
+  .crumb { font-size: 14px; color: var(--muted); margin: 0 0 28px; }
+  .crumb a { color: var(--muted); text-decoration: none; }
+  h1 { font-size: clamp(26px, 4.5vw, 36px); line-height: 1.25; margin: 0 0 8px; color: var(--strong); font-weight: 600; }
+  .lede { color: var(--muted); margin: 0 0 28px; max-width: 760px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+  .card .label { font-size: 15px; color: var(--fg); }
+  .card b { display: block; font-size: 28px; font-weight: 500; color: var(--strong); margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+  .card .sub { font-size: 13px; color: var(--muted); }
+  .up { color: var(--green); } .down { color: var(--red); }
+  .card b.down { color: var(--red); } .card b.up { color: var(--green); }
+  nav.tabs {
+    position: sticky; top: 0; z-index: 2; background: var(--bg);
+    display: flex; gap: 24px; overflow-x: auto; margin: 36px 0 0;
+    border-bottom: 3px solid var(--grid);
   }
-  h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.2; margin: 0 0 16px; }
-  h2 {
-    font: 700 13px/1.4 system-ui, sans-serif; letter-spacing: .08em;
-    text-transform: uppercase; color: var(--accent);
-    margin: 48px 0 8px; padding-top: 24px; border-top: 1px solid var(--rule);
+  nav.tabs a {
+    color: var(--fg); text-decoration: none; font-weight: 600; font-size: 16px;
+    padding: 10px 0; margin-bottom: -3px; border-bottom: 3px solid transparent; white-space: nowrap;
   }
-  h2 + p.lead { font-size: 22px; line-height: 1.4; margin-top: 0; }
-  .lede { font-size: 20px; color: var(--muted); margin: 0; }
-  .numbers { display: flex; gap: 16px; flex-wrap: wrap; margin: 24px 0; }
-  .num {
-    flex: 1 1 140px; background: var(--card); border: 1px solid var(--rule);
-    border-radius: 8px; padding: 14px 16px;
+  nav.tabs a:hover, nav.tabs a:focus-visible { color: var(--strong); border-bottom-color: var(--strong); outline: none; }
+  section { padding-top: 40px; scroll-margin-top: 48px; }
+  h2 { font-size: 24px; font-weight: 600; color: var(--strong); margin: 0 0 12px; }
+  p, li { max-width: 760px; }
+  .chart-box { margin: 16px 0 8px; }
+  .readout {
+    display: inline-block; font-size: 13px; background: var(--panel);
+    border: 1px solid var(--grid); border-radius: 4px; padding: 3px 8px; color: var(--muted); min-height: 26px;
   }
-  .num b { display: block; font: 700 32px/1.1 system-ui, sans-serif; }
-  .num span { font: 14px/1.4 system-ui, sans-serif; color: var(--muted); }
-  figure { margin: 24px 0; }
-  figure img {
-    width: 100%; height: auto; display: block; border-radius: 8px;
-    background: #fff; border: 1px solid var(--rule);
-  }
-  figcaption { font: 14px/1.5 system-ui, sans-serif; color: var(--muted); margin-top: 8px; }
+  .readout .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--purple); margin-right: 6px; }
+  .readout b { color: var(--purple); font-weight: 500; }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+  svg circle { fill: var(--purple); fill-opacity: .45; stroke: var(--purple); stroke-width: 1; }
+  svg circle:hover, svg circle:focus { fill-opacity: .9; stroke: var(--strong); outline: none; }
+  .caption { font-size: 13px; color: var(--muted); }
   ul { padding-left: 1.2em; }
-  li { margin: 6px 0; }
-  .callout {
-    background: var(--callout); border-left: 4px solid var(--accent);
-    padding: 16px 20px; border-radius: 0 8px 8px 0; font-size: 19px;
-  }
-  a { color: var(--accent); }
-  footer {
-    margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule);
-    font: 14px/1.6 system-ui, sans-serif; color: var(--muted);
-  }
+  li { margin: 8px 0; }
+  li strong { color: var(--strong); }
+  .callout { border: 1px solid var(--line); border-left: 3px solid var(--blue); border-radius: 8px; padding: 16px 20px; color: var(--strong); font-size: 18px; max-width: 760px; }
+  a { color: #5b9cf6; }
+  footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--grid); font-size: 13px; color: var(--muted); }
+  img.fallback { width: 100%; max-width: 760px; border-radius: 8px; background: #fff; }
 </style>
 </head>
 <body>
 <main>
-  <header>
-    <p class="kicker">Case study · WM-811K wafer maps</p>
-    <h1>A good validation score did not survive the test set</h1>
-    <p class="lede">This started as a defect-pattern classifier benchmark and became an
-    investigation into why the model's false alarms depend on which product a normal
-    wafer belongs to.</p>
-  </header>
+  <p class="crumb"><a href="https://github.com/drewOrc/wafer-defect-classifier">wafer-defect-classifier</a> / case study</p>
+  <h1>A good validation score did not survive the test set</h1>
+  <p class="lede">This started as a defect-pattern classifier benchmark on WM-811K wafer maps
+  and became an investigation into why the model's false alarms depend on which product a
+  normal wafer belongs to.</p>
 
-  <h2>1 · The problem</h2>
-  <p class="lead">The CNN scores 0.72 macro-F1 on validation and 0.41 on test. Why?</p>
-  <div class="numbers">
-    <div class="num"><b>0.72</b><span>validation macro-F1, lots held out</span></div>
-    <div class="num"><b>0.41</b><span>test macro-F1, the dataset's own split</span></div>
-    <div class="num"><b>0.26</b><span>logistic regression on test, for scale</span></div>
+  <div class="cards">
+    <div class="card"><span class="label">Validation macro-F1</span><b>0.72</b><span class="sub">lots held out from training</span></div>
+    <div class="card"><span class="label">Test macro-F1</span><b class="down">0.41</b><span class="sub"><span class="down">−0.31</span> vs validation; logistic regression <span>0.26</span></span></div>
+    <div class="card"><span class="label">Normal wafers falsely flagged</span><b class="down">31%</b><span class="sub">at 80% defect detection, labeled data only</span></div>
+    <div class="card"><span class="label">After adding normal-like wafers</span><b class="up">20%</b><span class="sub"><span class="up">−11 pts</span>, lower in all 3 seeds; control <b style="display:inline;font-size:13px;color:var(--muted)">42%</b></span></div>
   </div>
-  <p>The model beats simple baselines, so it learned something. But validation already
-  holds out whole lots, so the usual leak is not the explanation. On test, many normal
-  wafers are flagged as defects, and most real Center, Loc and Scratch wafers are missed.</p>
 
-  <h2>2 · The finding</h2>
-  <p>WM-811K has no product identifier, so wafers with the same number of dies stand in
-  for one product (a die-count product proxy). Grouping test errors that way shows where
-  the false alarms come from.</p>
-  <figure>
-    <img src="coverage.png" alt="Scatter plot: one point per die-count product proxy. X axis: number of normal wafers of that proxy in Training. Y axis: share of its normal test wafers flagged as a defect. Proxies with 1,000 or more normal Training wafers sit near zero; proxies with none range from 0 to 0.9.">
-    <figcaption>One point per die-count product proxy; point size is the number of normal
-    test wafers. Proxies with many normal wafers in Training are almost never flagged.
-    Proxies with none range from 0 to 0.9: missing coverage is a risk signal, not a
-    sufficient cause.</figcaption>
-  </figure>
-  <p>The imbalance comes from how the data was labeled: most Training lots had only some
-  wafers labeled, and 70% of Training's defect wafers come from proxies with no normal
-  example at all. Most Test lots were labeled in full.</p>
+  <nav class="tabs" aria-label="Sections">
+    <a href="#problem">Problem</a><a href="#finding">Finding</a><a href="#checks">Checks</a>
+    <a href="#intervention">Intervention</a><a href="#practice">In practice</a><a href="#limits">Limits</a>
+  </nav>
 
-  <h2>3 · What was checked</h2>
-  <ul>
-    <li><strong>Class mix is not the main cause.</strong> Rescoring test as if it had
-    Training's class proportions moves macro-F1 only from 0.406 to 0.411.</li>
-    <li><strong>Pattern strength is part of it.</strong> Test wafers labeled Center have a
-    much weaker center signature than Training's (median score 0.14 vs 0.42), and the
-    ones the model misses are the weak ones.</li>
-    <li><strong>Product-proxy coverage is clearly associated with false alarms,</strong>
-    but an association across three seeds is not yet a cause.</li>
-  </ul>
+  <section id="problem">
+    <h2>The problem</h2>
+    <p>The CNN scores 0.72 macro-F1 on validation and 0.41 on test. It beats simple
+    baselines, so it learned something, and validation already holds out whole lots, so the
+    usual leak is not the explanation. On test, many normal wafers are flagged as defects,
+    and most real Center, Loc and Scratch wafers are missed.</p>
+  </section>
 
-  <h2>4 · The intervention</h2>
-  <p>Retrain with the unlabeled wafers of Training lots added as normal, against a control
-  that adds the same number of existing normal wafers again. Compared at the same defect
-  detection rate (80% of defect wafers flagged):</p>
-  <div class="numbers">
-    <div class="num"><b>31%</b><span>normal wafers falsely flagged, labeled data only</span></div>
-    <div class="num"><b>20%</b><span>after adding normal-like wafers; lower in all 3 seeds</span></div>
-    <div class="num"><b>42%</b><span>control: same count, existing wafers repeated</span></div>
-  </div>
-  <p>The gain is real, but it is about the same on proxies Training never saw as on the
-  ones that lacked normal examples, so it does not isolate coverage as the cause.</p>
+  <section id="finding">
+    <h2>The finding</h2>
+    <p>WM-811K has no product identifier, so wafers with the same number of dies stand in for
+    one product (a die-count product proxy). Grouping test errors that way shows where the
+    false alarms come from.</p>
+    <div class="chart-box">
+      <div class="readout" id="readout" aria-live="polite"><span class="dot"></span>Hover a point: one die-count product proxy</div>
+      <div id="chart"><img class="fallback" src="coverage.png" alt="Scatter plot: one point per die-count product proxy, normal wafers in Training against the share of its normal test wafers flagged as a defect."></div>
+    </div>
+    <p class="caption">One point per die-count product proxy with at least 30 normal test
+    wafers; point size is that count. Proxies with many normal wafers in Training are almost
+    never flagged. Proxies with none range from 0 to 0.9: missing coverage is a risk signal,
+    not a sufficient cause.</p>
+    <p>The imbalance comes from how the data was labeled: most Training lots had only some
+    wafers labeled, and 70% of Training's defect wafers come from proxies with no normal
+    example at all. Most Test lots were labeled in full.</p>
+  </section>
 
-  <h2>5 · What it means in practice</h2>
-  <p class="callout">Before deploying a wafer-map classifier, do not stop at overall F1.
-  Check normal-wafer coverage and the false-alarm rate for each product group.</p>
+  <section id="checks">
+    <h2>What was checked</h2>
+    <ul>
+      <li><strong>Class mix is not the main cause.</strong> Rescoring test as if it had
+      Training's class proportions moves macro-F1 only from 0.406 to 0.411.</li>
+      <li><strong>Pattern strength is part of it.</strong> Test wafers labeled Center have a
+      much weaker center signature than Training's (median score 0.14 vs 0.42), and the ones
+      the model misses are the weak ones.</li>
+      <li><strong>Product-proxy coverage is clearly associated with false alarms,</strong> but
+      an association across three seeds is not yet a cause.</li>
+    </ul>
+  </section>
 
-  <h2>6 · Limits</h2>
-  <ul>
-    <li>No real product ID: die count is a proxy, and different products can share it.</li>
-    <li>The added "normal" wafers were unlabeled, so some likely carry a pattern; the
-    intervention mixes coverage with label noise and class mix.</li>
-    <li>WM-811K has no reliable time order, so the lot-level p-chart analysis in the repo is
-    exploratory, not real-time production SPC.</li>
-  </ul>
-  <p>The open question, separating product coverage from how wafers were picked for
-  labeling, needs real product or process metadata.</p>
+  <section id="intervention">
+    <h2>The intervention</h2>
+    <p>Retrain with the unlabeled wafers of Training lots added as normal, against a control
+    that adds the same number of existing normal wafers again. At the same defect detection
+    rate (80% of defect wafers flagged), false alarms fall from 31% to 20%, lower in all three
+    seeds; the control rises to 42%. The gain is about the same on proxies Training never saw
+    as on the ones that lacked normal examples, so it does not isolate coverage as the cause.</p>
+  </section>
+
+  <section id="practice">
+    <h2>In practice</h2>
+    <p class="callout">Before deploying a wafer-map classifier, do not stop at overall F1.
+    Check normal-wafer coverage and the false-alarm rate for each product group.</p>
+  </section>
+
+  <section id="limits">
+    <h2>Limits</h2>
+    <ul>
+      <li>No real product ID: die count is a proxy, and different products can share it.</li>
+      <li>The added "normal" wafers were unlabeled, so some likely carry a pattern; the
+      intervention mixes coverage with label noise and class mix.</li>
+      <li>WM-811K has no reliable time order, so the lot-level p-chart analysis in the repo is
+      exploratory, not real-time production SPC.</li>
+    </ul>
+    <p>Separating product coverage from how wafers were picked for labeling needs real product
+    or process metadata.</p>
+  </section>
 
   <footer>
     Code, full tables and reproduction steps:
@@ -142,5 +157,50 @@
     not redistributed here.
   </footer>
 </main>
+<script>
+// Draws the coverage plot from shift.json; the PNG above stays if the fetch fails.
+(async () => {
+  let p;
+  try {
+    const r = await fetch("shift.json");
+    p = (await r.json()).none_coverage_points;
+  } catch (e) { return; }
+  const W = 1000, H = 420, L = 36, R = 64, T = 24, B = 44;
+  const xmax = 1 + Math.log10(Math.max(...p.training_none));
+  const xs = v => L + (v === 0 ? 0 : 1 + Math.log10(v)) / (xmax + 0.15) * (W - L - R);
+  const ys = v => T + (1 - v) * (H - T - B);
+  const ns = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, text) => {
+    const e = document.createElementNS(ns, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img",
+    "aria-label": "Share of normal test wafers flagged, per die-count product proxy, against its normal wafers in Training" });
+  for (const v of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
+    svg.append(el("line", { x1: L, x2: W - R, y1: ys(v), y2: ys(v), stroke: "#1e222d", "stroke-dasharray": "3 4" }));
+    svg.append(el("text", { x: W - R + 8, y: ys(v) + 4 }, `${Math.round(v * 100)}%`));
+  }
+  for (const v of [0, 1, 10, 100, 1000, 10000]) {
+    svg.append(el("text", { x: xs(v), y: H - B + 18, "text-anchor": "middle" }, v.toLocaleString("en-US")));
+  }
+  svg.append(el("text", { x: L - 20, y: H - 6 }, "Normal wafers of this proxy in Training (0, then log scale) →"));
+  const readout = document.getElementById("readout");
+  const order = p.test_none.map((n, i) => i).sort((a, b) => p.test_none[b] - p.test_none[a]);
+  for (const i of order) {
+    const msg = `${p.dies[i].toLocaleString("en-US")} dies: ${p.training_none[i].toLocaleString("en-US")} normal in Training, ` +
+      `${Math.round(p.false_alarm[i] * 100)}% of ${p.test_none[i].toLocaleString("en-US")} normal test wafers flagged`;
+    const c = el("circle", { cx: xs(p.training_none[i]), cy: ys(p.false_alarm[i]),
+      r: Math.max(3, Math.sqrt(p.test_none[i]) / 5), tabindex: 0 });
+    c.append(el("title", {}, msg));
+    const show = () => { readout.innerHTML = '<span class="dot"></span>Proxy <b></b>'; readout.querySelector("b").textContent = msg; };
+    c.addEventListener("mouseenter", show);
+    c.addEventListener("focus", show);
+    svg.append(c);
+  }
+  document.getElementById("chart").replaceChildren(svg);
+})();
+</script>
 </body>
 </html>

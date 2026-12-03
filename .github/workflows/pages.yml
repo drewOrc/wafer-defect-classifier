@@ -6,6 +6,7 @@ on:
     paths:
       - site/**
       - results/figures/none_coverage_vs_false_alarm.png
+      - results/shift.json
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -34,6 +35,7 @@ jobs:
           mkdir -p _site
           cp site/index.html _site/
           cp results/figures/none_coverage_vs_false_alarm.png _site/coverage.png
+          cp results/shift.json _site/shift.json
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 

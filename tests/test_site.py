@@ -20,13 +20,13 @@ def test_case_study_numbers_match_committed_results():
     ]
     matched = "test_none_flagged_at_matched_detection"
     expected = [
-        f"<b>{mean(r['validation_macro_f1_9'] for r in base):.2f}</b>",
-        f"<b>{mean(r['test_macro_f1_9'] for r in base):.2f}</b>",
-        f"<b>{mean(logreg):.2f}</b>",
+        f">{mean(r['validation_macro_f1_9'] for r in base):.2f}<",
+        f">{mean(r['test_macro_f1_9'] for r in base):.2f}<",
+        f">{mean(logreg):.2f}<",
         f"{mean(r['test_macro_f1_9'] for r in base):.3f} to "
         f"{mean(r['test_macro_f1_9_training_class_mix'] for r in base):.3f}",
     ]
     for name in ("shift.json", "shift_unlabeled.json", "shift_oversample.json"):
-        expected.append(f"<b>{mean(r[matched]['all'] for r in _seeds(name)):.0%}</b>")
+        expected.append(f">{mean(r[matched]['all'] for r in _seeds(name)):.0%}<")
     for text in expected:
         assert text in page, text

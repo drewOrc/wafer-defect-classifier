@@ -12,7 +12,7 @@ import numpy as np
 from wm811k import CLASSES
 from wm811k.config import Config, load_config
 from wm811k.data import load_arrays
-from wm811k.train import EXTRA_NONE, predictions_path, run_name
+from wm811k.train import EXTRA_NONE, INPUTS, predictions_path, run_name
 
 SEEDS = (42, 43, 44)
 MIN_TEST_NONE = 30  # fewer test 'none' wafers per proxy make the rate too noisy to plot
@@ -209,7 +209,11 @@ def _median(values: np.ndarray) -> float | None:
 
 
 def run(
-    cfg: Config, weighting: str, seeds: tuple[int, ...] = SEEDS, extra_none: str = "none"
+    cfg: Config,
+    weighting: str,
+    seeds: tuple[int, ...] = SEEDS,
+    extra_none: str = "none",
+    inputs: str = "raw",
 ) -> dict[str, Any]:
     a = load_arrays(cfg.arrays_path)
     y, is_test = a["y"], a["is_test"]
@@ -226,6 +230,7 @@ def run(
     out: dict[str, Any] = {
         "weighting": weighting,
         **({"extra_none": extra_none} if extra_none != "none" else {}),
+        **({"input": inputs} if inputs != "raw" else {}),
         "seeds": list(seeds),
         "matched_detection": MATCHED_DETECTION,
         "product_proxy": "dies per wafer",
@@ -258,9 +263,11 @@ def run(
         }
     flagged_by_seed: list[np.ndarray] = []
     for seed in seeds:
-        run_file = cfg.results_dir / "runs" / f"{run_name(weighting, seed, extra_none)}.json"
+        name = run_name(weighting, seed, extra_none, inputs)
+        run_file = cfg.results_dir / "runs" / f"{name}.json"
         r = json.loads(run_file.read_text(encoding="utf-8"))
-        with np.load(predictions_path(cfg, weighting, seed, extra_none), allow_pickle=False) as f:
+        pred_file = predictions_path(cfg, weighting, seed, extra_none, inputs)
+        with np.load(pred_file, allow_pickle=False) as f:
             pred = f["test"].astype(np.int64)
             p_none = f["test_p_none"] if "test_p_none" in f.files else None
             va, val_pred = f["val_index"], f["val"].astype(np.int64)
@@ -297,6 +304,9 @@ def run(
                     y[va][~full[va]], val_pred[~full[va]]
                 ),
                 "test_all": group_metrics(y_test, pred),
+                "test_recall": {
+                    c: r["test"]["per_class"][c]["recall"] for c in ("Center", "Scratch")
+                },
                 "test_strength_found_vs_missed": {
                     pattern: {
                         "found": int((pred[y_test == c] == c).sum()),
@@ -308,7 +318,7 @@ def run(
                 },
             }
         )
-    if extra_none == "none":
+    if extra_none == "none" and inputs == "raw":
         flagged = np.zeros(len(y_test))
         flagged[y_test == 0] = np.mean(flagged_by_seed, axis=0)
         points = coverage_points(
@@ -324,10 +334,12 @@ def main() -> None:
     ap.add_argument("--config", type=Path, required=True)
     ap.add_argument("--weighting", choices=["none", "inv_sqrt"], default="none")
     ap.add_argument("--extra-none", choices=EXTRA_NONE, default="none")
+    ap.add_argument("--input", choices=INPUTS, default="raw")
     args = ap.parse_args()
     cfg = load_config(args.config)
-    result = run(cfg, args.weighting, extra_none=args.extra_none)
+    result = run(cfg, args.weighting, extra_none=args.extra_none, inputs=args.input)
     suffix = "" if args.extra_none == "none" else f"_{args.extra_none}"
+    suffix += "" if args.input == "raw" else f"_input_{args.input}"
     path = cfg.results_dir / f"shift{suffix}.json"
     path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(f"wrote {path}")

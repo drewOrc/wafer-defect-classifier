@@ -2,13 +2,14 @@ import numpy as np
 import pytest
 import torch
 
-from wm811k.model import WaferCNN
+from wm811k.model import WaferCNN, radius_grid
 from wm811k.train import (
     class_weights,
     extra_none_maps,
     fit,
     predict,
     predict_with_none_prob,
+    run_name,
     set_determinism,
     split_train_val,
 )
@@ -115,3 +116,17 @@ def test_none_probability_matches_the_predicted_class():
     assert np.array_equal(pred, predict(model, maps, 2))
     assert ((p_none >= 0) & (p_none <= 1)).all()
     assert ((p_none > 0.5) <= (pred == 0)).all()  # P(none) above half means argmax is 'none'
+
+
+def test_radius_channel_adds_position_without_changing_the_input_contract():
+    g = radius_grid(8)[0, 0]
+    assert g.shape == (8, 8) and torch.allclose(g, g.T) and g[3:5, 3:5].max() < g[0, 0]
+    torch.manual_seed(0)
+    model = WaferCNN(radius_channel=True)
+    maps = np.random.default_rng(0).integers(0, 3, size=(3, 16, 16)).astype(np.uint8)
+    assert predict(model, maps, 2).shape == (3,)
+
+
+def test_run_name_keeps_old_names_for_raw_input():
+    assert run_name("none", 42) == "cnn_none_seed42"
+    assert run_name("none", 42, inputs="fail_radius") == "cnn_none_input_fail_radius_seed42"

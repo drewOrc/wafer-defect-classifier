@@ -16,7 +16,7 @@ from torch import nn
 
 from wm811k import CLASSES
 from wm811k.config import Config, load_config
-from wm811k.data import labeled_lots, load_arrays
+from wm811k.data import canonical_fail_maps, labeled_lots, load_arrays
 from wm811k.metrics import plot_confusion, summarize
 from wm811k.model import WaferCNN, to_tensor
 
@@ -73,10 +73,11 @@ def fit(
     learning_rate: float,
     weighting: str,
     seed: int,
+    radius_channel: bool = False,
 ) -> tuple[nn.Module, list[dict[str, float]]]:
     """Keeps the epoch with the best validation macro-F1; test is never seen here."""
     torch.manual_seed(seed)
-    model = WaferCNN()
+    model = WaferCNN(radius_channel=radius_channel)
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
     loss_fn = nn.CrossEntropyLoss(weight=class_weights(y_train, weighting))
     gen = torch.Generator().manual_seed(seed)
@@ -107,15 +108,21 @@ def fit(
 
 
 EXTRA_NONE = ("none", "unlabeled", "oversample")
+# raw: the 0/1/2 map; fail: canonical_fail_maps; fail_radius: that plus a fixed radius channel
+INPUTS = ("raw", "fail", "fail_radius")
 
 
-def run_name(weighting: str, seed: int, extra_none: str = "none") -> str:
+def run_name(weighting: str, seed: int, extra_none: str = "none", inputs: str = "raw") -> str:
     suffix = "" if extra_none == "none" else f"_{extra_none}"
+    suffix += "" if inputs == "raw" else f"_input_{inputs}"
     return f"cnn_{weighting}{suffix}_seed{seed}"
 
 
-def predictions_path(cfg: Config, weighting: str, seed: int, extra_none: str = "none") -> Path:
-    return cfg.arrays_path.parent / "predictions" / f"{run_name(weighting, seed, extra_none)}.npz"
+def predictions_path(
+    cfg: Config, weighting: str, seed: int, extra_none: str = "none", inputs: str = "raw"
+) -> Path:
+    name = run_name(weighting, seed, extra_none, inputs)
+    return cfg.arrays_path.parent / "predictions" / f"{name}.npz"
 
 
 def extra_none_maps(
@@ -138,9 +145,15 @@ def extra_none_maps(
     return a["X"][pick]
 
 
-def run(cfg: Config, seed: int, weighting: str, extra_none: str = "none") -> dict[str, Any]:
+def run(
+    cfg: Config, seed: int, weighting: str, extra_none: str = "none", inputs: str = "raw"
+) -> dict[str, Any]:
     set_determinism(seed, cfg.threads)
     a = load_arrays(cfg.arrays_path)
+    if inputs != "raw":
+        a["X"] = canonical_fail_maps(a["X"])
+        if extra_none != "none":
+            a["U"] = canonical_fail_maps(a["U"])
     x, y, is_test = a["X"], a["y"], a["is_test"]
     train_idx = np.flatnonzero(~is_test)
     lots = labeled_lots(a)
@@ -157,6 +170,7 @@ def run(cfg: Config, seed: int, weighting: str, extra_none: str = "none") -> dic
         learning_rate=cfg.learning_rate,
         weighting=weighting,
         seed=seed,
+        radius_channel=inputs == "fail_radius",
     )
     test_idx = np.flatnonzero(is_test)
     test_pred, test_p_none = predict_with_none_prob(model, x[test_idx], cfg.batch_size)
@@ -167,18 +181,19 @@ def run(cfg: Config, seed: int, weighting: str, extra_none: str = "none") -> dic
         "class_weighting": weighting,
         # only on intervention runs, so baseline run files stay byte-identical
         **({"extra_none": extra_none, "extra_none_wafers": len(extra)} if len(extra) else {}),
+        **({"input": inputs} if inputs != "raw" else {}),
         "image_size": cfg.image_size,
         "history": history,
         "validation": summarize(y[va], val_pred),
         "test": summarize(y[test_idx], test_pred),
     }
-    name = run_name(weighting, seed, extra_none)
+    name = run_name(weighting, seed, extra_none, inputs)
     out = cfg.results_dir / "runs" / f"{name}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     # Per-wafer predictions for the shift analysis (test in test order; validation with its
     # labeled-wafer indices). Derived from the data, so they stay next to it, outside git.
-    pred_path = predictions_path(cfg, weighting, seed, extra_none)
+    pred_path = predictions_path(cfg, weighting, seed, extra_none, inputs)
     pred_path.parent.mkdir(parents=True, exist_ok=True)
     np.savez(
         pred_path,
@@ -189,7 +204,8 @@ def run(cfg: Config, seed: int, weighting: str, extra_none: str = "none") -> dic
     )
     plot_confusion(
         result["test"]["confusion"],
-        f"CNN ({weighting}{'' if extra_none == 'none' else ', extra none: ' + extra_none}), "
+        f"CNN ({weighting}{'' if extra_none == 'none' else ', extra none: ' + extra_none}"
+        f"{'' if inputs == 'raw' else ', input: ' + inputs}), "
         f"seed {seed}, test",
         cfg.results_dir / "figures" / f"confusion_{name}.png",
     )
@@ -202,11 +218,13 @@ def main() -> None:
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--weighting", choices=["none", "inv_sqrt"])
     ap.add_argument("--extra-none", choices=EXTRA_NONE, default="none")
+    ap.add_argument("--input", choices=INPUTS, default="raw")
     args = ap.parse_args()
     cfg = load_config(args.config)
-    r = run(cfg, args.seed, args.weighting or cfg.class_weighting, args.extra_none)
+    r = run(cfg, args.seed, args.weighting or cfg.class_weighting, args.extra_none, args.input)
     print(
-        f"seed {args.seed} {r['class_weighting']} extra-none={args.extra_none}: val macro-F1 "
+        f"seed {args.seed} {r['class_weighting']} extra-none={args.extra_none} "
+        f"input={args.input}: val macro-F1 "
         f"{r['validation']['macro_f1_9']:.4f}, test macro-F1 {r['test']['macro_f1_9']:.4f}"
     )
 

@@ -1,4 +1,4 @@
-.PHONY: setup lint format test smoke pickle-globals prepare baselines train train-all spc shift intervention report
+.PHONY: setup lint format test smoke inputs pickle-globals prepare baselines train train-all spc shift intervention report
 
 CONFIG ?= configs/baseline.yaml
 SEED ?= 42
@@ -32,7 +32,7 @@ baselines:
 	uv run python -m wm811k.baselines --config $(CONFIG) --seed $(SEED)
 
 train:
-	uv run python -m wm811k.train --config $(CONFIG) --seed $(SEED) $(if $(WEIGHTING),--weighting $(WEIGHTING),) $(if $(EXTRA),--extra-none $(EXTRA),)
+	uv run python -m wm811k.train --config $(CONFIG) --seed $(SEED) $(if $(WEIGHTING),--weighting $(WEIGHTING),) $(if $(EXTRA),--extra-none $(EXTRA),) $(if $(INPUT),--input $(INPUT),)
 
 # Both imbalance settings, three seeds, plus baselines.
 train-all:
@@ -58,6 +58,12 @@ intervention:
 	done
 
 # README results block from results/*.json; `make test` fails while it is stale.
+inputs:
+	set -e; for input in fail fail_radius; do \
+		for s in $(SEEDS); do $(MAKE) train SEED=$$s WEIGHTING=none INPUT=$$input; done; \
+		uv run python -m wm811k.shift --config $(CONFIG) --weighting none --input $$input; \
+	done
+
 smoke:
 	scripts/wheel_smoke.sh
 

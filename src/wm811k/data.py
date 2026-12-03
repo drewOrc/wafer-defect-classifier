@@ -95,6 +95,20 @@ def resize_nearest(wafer: np.ndarray, size: int) -> np.ndarray:
     return wafer[np.ix_(rows, cols)].astype(np.uint8)
 
 
+def canonical_fail_maps(maps: np.ndarray) -> np.ndarray:
+    """Fail dies only (value 2, else 0), cropped to each wafer's extent and resized back, so the
+    wafer outline and pass-die grid, which identify the product, are not in the input."""
+    size = maps.shape[-1]
+    out = np.zeros_like(maps, dtype=np.uint8)
+    for i, m in enumerate(maps):
+        rows, cols = np.flatnonzero(m.any(axis=1)), np.flatnonzero(m.any(axis=0))
+        if len(rows) == 0:
+            continue
+        crop = m[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
+        out[i] = np.where(resize_nearest(crop, size) == 2, 2, 0)
+    return out
+
+
 def build_arrays(df: pd.DataFrame, size: int) -> dict[str, np.ndarray]:
     """Labeled maps for classification plus per-wafer die counts for SPC (all wafers)."""
     split_col = "trianTestLabel" if "trianTestLabel" in df.columns else "trainTestLabel"

@@ -9,6 +9,7 @@ from wm811k.data import (
     EXPECTED_LABELED,
     UnsafePickleError,
     build_arrays,
+    canonical_fail_maps,
     check_counts,
     first_label,
     load_arrays,
@@ -149,3 +150,14 @@ def test_unlabeled_wafers_are_kept_only_for_training_lots():
     a = build_arrays(pd.concat([df, extra], ignore_index=True), 4)
     assert a["u_row"].tolist() == [3]
     assert a["U"].shape == (1, 4, 4)
+
+
+def test_canonical_fail_maps_drop_outline_and_margin():
+    rng = np.random.default_rng(0)
+    core = rng.choice(np.array([1, 2], dtype=np.uint8), size=(16, 16), p=[0.8, 0.2])
+    small = resize_nearest(np.pad(core, 8), 64)  # wafer fills half the map
+    large = np.pad(core, 24)  # 64 x 64 already, wafer fills a quarter
+    out = canonical_fail_maps(np.stack([small, large]))
+    assert np.array_equal(out[0], out[1])
+    assert set(np.unique(out)) <= {0, 2}
+    assert canonical_fail_maps(np.zeros((1, 64, 64), np.uint8)).sum() == 0

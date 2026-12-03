@@ -4,7 +4,16 @@ from pathlib import Path
 import pytest
 
 from wm811k import CLASSES
-from wm811k.report import BEGIN, END, build, build_shift, intervention_lines, main, render
+from wm811k.report import (
+    BEGIN,
+    END,
+    build,
+    build_shift,
+    input_lines,
+    intervention_lines,
+    main,
+    render,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -186,3 +195,25 @@ def test_intervention_runs_are_left_out_of_the_main_table_and_compared_on_their_
     assert "| Training data | Test, all | Test, x |" in lines
     row = "| + unlabeled wafers of Training lots as 'none' | 0.100 ± 0.000 | 0.100 ± 0.000 |"
     assert row in lines
+
+
+def test_input_ablation_table_needs_all_three_inputs(tmp_path):
+    g = {"none_false_alarm": 0.2, "defect_recall": 0.4}
+    row = {
+        "validation_macro_f1_9": 0.7,
+        "test_macro_f1_9": 0.4,
+        "test_all": g,
+        "test_by_none_coverage": {"in Training as defect wafers only": g},
+        "test_none_flagged_at_matched_detection": {"all": 0.3},
+        "test_recall": {"Center": 0.1, "Scratch": 0.0},
+    }
+    files = ("shift.json", "shift_input_fail.json", "shift_input_fail_radius.json")
+    for f in files[:2]:
+        (tmp_path / f).write_text(json.dumps({"matched_detection": 0.8, "per_seed": [row, row]}))
+    assert input_lines(tmp_path) == []
+    (tmp_path / files[2]).write_text(json.dumps({"matched_detection": 0.8, "per_seed": [row, row]}))
+    lines = input_lines(tmp_path)
+    assert lines[-1] == (
+        "| Fail dies plus a fixed radius channel | 0.700 ± 0.000 | 0.400 ± 0.000 | 0.200 ± 0.000 "
+        "| 0.200 ± 0.000 | 0.300 ± 0.000 | 0.100 ± 0.000 | 0.000 ± 0.000 |"
+    )

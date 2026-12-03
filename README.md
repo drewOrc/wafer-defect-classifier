@@ -64,6 +64,10 @@ cannot establish causality.
   every seed.
 - Not causal yet: the change mixes proxy coverage, class mix and label
   noise, and the gain is about the same on proxies Training never saw.
+- Follow-up: removing the wafer outline from the input (fail dies plus a
+  fixed radius channel, chosen on validation) raises test macro-F1 from
+  0.41 to 0.50 and removes the extra false alarms on proxies Training saw
+  only as defects; well-covered proxies are still flagged least.
 
 Full tables and reading: [docs/shift-analysis.md](docs/shift-analysis.md).
 Open question: [#7](https://github.com/drewOrc/wafer-defect-classifier/issues/7).

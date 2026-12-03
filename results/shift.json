@@ -125,6 +125,10 @@
         "none_false_alarm": 0.210793,
         "defect_recall": 0.421966
       },
+      "test_recall": {
+        "Center": 0.032452,
+        "Scratch": 0.0
+      },
       "test_strength_found_vs_missed": {
         "Center": {
           "found": 27,
@@ -216,6 +220,10 @@
         "none_false_alarm": 0.162429,
         "defect_recall": 0.351659
       },
+      "test_recall": {
+        "Center": 0.03125,
+        "Scratch": 0.0
+      },
       "test_strength_found_vs_missed": {
         "Center": {
           "found": 26,
@@ -306,6 +314,10 @@
         "macro_f1_present_classes": 0.425567,
         "none_false_alarm": 0.223069,
         "defect_recall": 0.472637
+      },
+      "test_recall": {
+        "Center": 0.036058,
+        "Scratch": 0.0
       },
       "test_strength_found_vs_missed": {
         "Center": {

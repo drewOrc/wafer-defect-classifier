@@ -18,13 +18,24 @@ def _block(c_in: int, c_out: int) -> nn.Sequential:
 class WaferCNN(nn.Module):
     """Three conv blocks and global average pooling; about 24k parameters."""
 
-    def __init__(self, n_classes: int = len(CLASSES)) -> None:
+    def __init__(self, n_classes: int = len(CLASSES), radius_channel: bool = False) -> None:
         super().__init__()
-        self.features = nn.Sequential(_block(1, 16), _block(16, 32), _block(32, 64))
+        self.radius_channel = radius_channel
+        c_in = 2 if radius_channel else 1
+        self.features = nn.Sequential(_block(c_in, 16), _block(16, 32), _block(32, 64))
         self.head = nn.Linear(64, n_classes)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if self.radius_channel:
+            # same for every wafer: position without the wafer outline
+            x = torch.cat([x, radius_grid(x.shape[-1]).expand(len(x), 1, -1, -1)], dim=1)
         return self.head(self.features(x).mean(dim=(2, 3)))
+
+
+def radius_grid(size: int) -> torch.Tensor:
+    """Distance from the map centre, 1 at the edge midpoints, shape (1, 1, size, size)."""
+    c = (torch.arange(size, dtype=torch.float32) + 0.5) / size * 2 - 1
+    return torch.sqrt(c[None, :] ** 2 + c[:, None] ** 2)[None, None]
 
 
 def to_tensor(maps) -> torch.Tensor:

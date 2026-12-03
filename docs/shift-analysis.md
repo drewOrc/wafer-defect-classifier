@@ -73,6 +73,14 @@ Same comparison at a matched operating point: each run's threshold on P('none') 
 | Labeled wafers only | 0.310 ± 0.046 | 0.218 ± 0.074 | 0.413 ± 0.092 | 0.433 ± 0.067 | 0.006 ± 0.005 |
 | + unlabeled wafers of Training lots as 'none' | 0.204 ± 0.020 | 0.121 ± 0.044 | 0.312 ± 0.055 | 0.190 ± 0.051 | 0.106 ± 0.035 |
 | + the same number of Training 'none' drawn again (control) | 0.417 ± 0.114 | 0.302 ± 0.255 | 0.579 ± 0.122 | 0.544 ± 0.100 | 0.006 ± 0.004 |
+
+Input ablation (WaferCNN, plain loss, labeled data only; model selection on validation; 'none' flagged as above; matched: at 80% defect detection):
+
+| Input | Validation macro-F1 | Test macro-F1 | 'none' flagged | 'none' flagged, products seen only as defects | 'none' flagged, matched | Center recall | Scratch recall |
+|---|---|---|---|---|---|---|---|
+| Raw 0/1/2 map | 0.719 ± 0.035 | 0.406 ± 0.023 | 0.199 ± 0.032 | 0.270 ± 0.080 | 0.310 ± 0.046 | 0.033 ± 0.003 | 0.000 ± 0.000 |
+| Fail dies only, cropped to the wafer | 0.681 ± 0.033 | 0.398 ± 0.016 | 0.016 ± 0.025 | 0.020 ± 0.031 | 0.259 ± 0.141 | 0.076 ± 0.048 | 0.000 ± 0.000 |
+| Fail dies plus a fixed radius channel | 0.731 ± 0.032 | 0.496 ± 0.036 | 0.009 ± 0.009 | 0.013 ± 0.014 | 0.227 ± 0.053 | 0.234 ± 0.167 | 0.000 ± 0.001 |
 <!-- END RESULTS -->
 
 ## Reading
@@ -125,3 +133,24 @@ The two intervention tables test the product explanation by retraining:
 The evidence fits product coverage playing a part in the false alarms, but
 does not isolate it
 ([#3](https://github.com/drewOrc/wafer-defect-classifier/issues/3)).
+
+The input ablation removes the wafer outline from what the CNN sees
+([#8](https://github.com/drewOrc/wafer-defect-classifier/issues/8)). The
+input is chosen on validation only, where fail dies plus a radius channel
+scores highest; test was scored once per input:
+
+- Test macro-F1 rises from 0.406 to 0.496, higher in every seed (0.467,
+  0.536, 0.484 against 0.412, 0.381, 0.426). Center recall rises from 0.03
+  to 0.23 but varies widely by seed; Scratch is still not found.
+- At the matched operating point, false alarms fall from 0.31 to 0.23, lower
+  in every seed. The extra penalty on products Training saw only as defects
+  disappears: 0.25 there against 0.25 on products Training never saw (0.41
+  against 0.22 with the raw map). That is what removing a product shortcut
+  should do.
+- The four well-covered proxies still sit near 0.01 while the others sit
+  near 0.25 to 0.30, so the shortcut is not the whole story. The cropped
+  map still shows die size through the blockiness of fail dies, so some
+  product information remains in the input.
+- Fail dies alone, without the radius channel, scores lower on validation
+  and does not improve test macro-F1: the CNN needs to know where on the
+  wafer a fail die sits, which the outline used to tell it.

@@ -156,10 +156,48 @@ def intervention_lines(results: Path) -> list[str]:
     return out
 
 
+INPUT_ARMS = (
+    ("Raw 0/1/2 map", "shift.json"),
+    ("Fail dies only, cropped to the wafer", "shift_input_fail.json"),
+    ("Fail dies plus a fixed radius channel", "shift_input_fail_radius.json"),
+)
+
+
+def input_lines(results: Path) -> list[str]:
+    if not all((results / f).exists() for _, f in INPUT_ARMS):
+        return []
+    arms = [(lb, json.loads((results / f).read_text(encoding="utf-8"))) for lb, f in INPUT_ARMS]
+    defect_only = "in Training as defect wafers only"
+    matched = "test_none_flagged_at_matched_detection"
+    out = [
+        "",
+        "Input ablation (WaferCNN, plain loss, labeled data only; model selection on "
+        "validation; 'none' flagged as above; matched: at "
+        f"{arms[0][1]['matched_detection']:.0%} defect detection):",
+        "",
+        "| Input | Validation macro-F1 | Test macro-F1 | 'none' flagged "
+        "| 'none' flagged, products seen only as defects | 'none' flagged, matched "
+        "| Center recall | Scratch recall |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for label, sh in arms:
+        rs = sh["per_seed"]
+        out.append(
+            f"| {label} | {_ms([r['validation_macro_f1_9'] for r in rs])} "
+            f"| {_ms([r['test_macro_f1_9'] for r in rs])} "
+            f"| {_ms([r['test_all']['none_false_alarm'] for r in rs])} "
+            f"| {_ms([r['test_by_none_coverage'][defect_only]['none_false_alarm'] for r in rs])} "
+            f"| {_ms([r[matched]['all'] for r in rs])} "
+            f"| {_ms([r['test_recall']['Center'] for r in rs])} "
+            f"| {_ms([r['test_recall']['Scratch'] for r in rs])} |"
+        )
+    return out
+
+
 def build(results: Path) -> str:
-    # intervention runs carry extra_none and are reported in their own table
+    # intervention and input-ablation runs are reported in their own tables
     cnn_files = list((results / "runs").glob("cnn_*_seed*.json"))
-    cnn = [r for r in _load(cnn_files) if "extra_none" not in r]
+    cnn = [r for r in _load(cnn_files) if "extra_none" not in r and "input" not in r]
     base = _load(list((results / "runs").glob("baselines_seed*.json")))
     if not cnn or not base:
         raise SystemExit(f"no run files under {results / 'runs'}")
@@ -231,7 +269,7 @@ def build(results: Path) -> str:
 
 def build_shift(results: Path) -> str:
     sh = json.loads((results / "shift.json").read_text(encoding="utf-8"))
-    return "\n".join((shift_lines(sh) + intervention_lines(results))[1:])
+    return "\n".join((shift_lines(sh) + intervention_lines(results) + input_lines(results))[1:])
 
 
 def render(readme: str, block: str) -> str:

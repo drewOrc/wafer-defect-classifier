@@ -77,7 +77,8 @@ Development fold, mean ± std over seeds; 'none' flagged at 80% defect detection
 | baseline | 0.546 ± 0.050 | 0.002 ± 0.001 | 0.002 ± 0.001 | n/a | n/a | n/a | 0.468 ± 0.062 | 0.003 ± 0.006 |
 | augment | 0.578 ± 0.076 | 0.006 ± 0.007 | 0.006 ± 0.007 | n/a | n/a | n/a | 0.450 ± 0.051 | 0.017 ± 0.021 |
 | augment_focal | 0.603 ± 0.042 | 0.002 ± 0.001 | 0.002 ± 0.001 | n/a | n/a | n/a | 0.478 ± 0.038 | 0.013 ± 0.015 |
-| augment_inv_sqrt (selected) | 0.665 ± 0.051 | 0.020 ± 0.030 | 0.020 ± 0.030 | n/a | n/a | n/a | 0.526 ± 0.038 | 0.267 ± 0.074 |
+| augment_inv_sqrt | 0.665 ± 0.051 | 0.020 ± 0.030 | 0.020 ± 0.030 | n/a | n/a | n/a | 0.526 ± 0.038 | 0.267 ± 0.074 |
+| augment_inv_sqrt_residual (selected) | 0.787 ± 0.017 | 0.000 ± 0.000 | 0.000 ± 0.000 | n/a | n/a | n/a | 0.768 ± 0.009 | 0.613 ± 0.111 |
 <!-- END RESULTS -->
 
 What the baseline shows on this split:
@@ -120,3 +121,15 @@ entropy weighted by the inverse square root of class frequency):
   side of the limit.
 - Focal loss is eligible (0.2%) and better than augmentation alone (0.603)
   but below the class-weighted loss; Scratch stays near zero.
+
+Step 4, a small residual CNN (four residual blocks, about 156k parameters
+against 24k) with the step-3 training:
+
+- Selected: 8-defect macro-F1 0.787 against 0.665, higher on all three
+  folds (0.77, 0.78, 0.81), with a much smaller spread between folds.
+- False alarms at 80% defect detection fall to 0.04% or less on every
+  fold, well inside the limit.
+- Scratch recall 0.61 (F1 0.70), from 0.27; Loc F1 0.74 from 0.55. Only
+  Near-full falls (0.82 to 0.69, 9 to 18 wafers per fold).
+- The best epoch is the last one on every fold, so ten epochs is likely
+  still too few for this model.

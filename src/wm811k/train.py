@@ -99,6 +99,7 @@ def fit(
     radius_channel: bool = False,
     augment: bool = False,
     residual: bool = False,
+    cosine_lr: bool = False,
 ) -> tuple[nn.Module, list[dict[str, float]]]:
     """Keeps the epoch with the best validation macro-F1; test is never seen here."""
     torch.manual_seed(seed)
@@ -109,6 +110,8 @@ def fit(
         if weighting == "focal"
         else nn.CrossEntropyLoss(weight=class_weights(y_train, weighting))
     )
+    # cosine: learning rate falls from its start value to near zero over the run, once per epoch
+    schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs) if cosine_lr else None
     gen = torch.Generator().manual_seed(seed)
     best_f1, best_state, history = -1.0, copy.deepcopy(model.state_dict()), []
     for epoch in range(epochs):
@@ -125,6 +128,8 @@ def fit(
             loss.backward()
             optimizer.step()
             total += loss.item() * len(batch)
+        if schedule is not None:
+            schedule.step()
         val_f1 = summarize(y_val, predict(model, x_val, batch_size))["macro_f1_9"]
         history.append(
             {

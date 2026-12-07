@@ -161,3 +161,22 @@ def test_residual_cnn_runs_on_both_inputs_and_is_larger_than_the_small_cnn():
         assert predict(ResidualCNN(radius_channel=radius), maps, 2).shape == (3,)
     size = lambda m: sum(p.numel() for p in m.parameters())  # noqa: E731
     assert size(ResidualCNN()) > 4 * size(WaferCNN())
+
+
+def test_cosine_schedule_trains_and_keeps_one_history_row_per_epoch():
+    set_determinism(0, threads=2)
+    x, y = _synthetic(80, 0)
+    tr, va = split_train_val(y, np.arange(len(y)) // 4, 0.25, 0)
+    _, history = fit(
+        x[tr],
+        y[tr],
+        x[va],
+        y[va],
+        epochs=3,
+        batch_size=32,
+        learning_rate=1e-3,
+        weighting="none",
+        seed=0,
+        cosine_lr=True,
+    )
+    assert [h["epoch"] for h in history] == [1, 2, 3]

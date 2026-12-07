@@ -38,6 +38,15 @@ VARIANTS: dict[str, dict[str, Any]] = {
         "augment": True,
         "residual": True,
     },
+    # step 5: the step-4 winner trained longer, with a cosine learning-rate schedule
+    "augment_inv_sqrt_residual_long": {
+        "inputs": "fail_radius",
+        "weighting": "inv_sqrt",
+        "augment": True,
+        "residual": True,
+        "epochs": 30,
+        "cosine_lr": True,
+    },
 }
 
 
@@ -113,7 +122,7 @@ def run(cfg: Config, seed: int, variant: str) -> dict[str, Any]:
         y[tr],
         x[va],
         y[va],
-        epochs=cfg.epochs,
+        epochs=v.get("epochs", cfg.epochs),
         batch_size=cfg.batch_size,
         learning_rate=cfg.learning_rate,
         weighting=v["weighting"],
@@ -121,6 +130,7 @@ def run(cfg: Config, seed: int, variant: str) -> dict[str, Any]:
         radius_channel=v["inputs"] == "fail_radius",
         augment=v.get("augment", False),
         residual=v.get("residual", False),
+        cosine_lr=v.get("cosine_lr", False),
     )
     pred, p_none = predict_with_none_prob(model, x[dev], cfg.batch_size)
     # coverage from this fold's training wafers only

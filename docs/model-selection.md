@@ -81,6 +81,8 @@ Development fold, mean ± std over seeds; 'none' flagged at 80% defect detection
 | augment_inv_sqrt | 0.665 ± 0.051 | 0.020 ± 0.030 | 0.020 ± 0.030 | n/a | n/a | n/a | 0.526 ± 0.038 | 0.267 ± 0.074 |
 | augment_inv_sqrt_residual | 0.787 ± 0.017 | 0.000 ± 0.000 | 0.000 ± 0.000 | n/a | n/a | n/a | 0.768 ± 0.009 | 0.613 ± 0.111 |
 | augment_inv_sqrt_residual_long (selected) | 0.879 ± 0.018 | 0.000 ± 0.000 | 0.000 ± 0.000 | n/a | n/a | n/a | 0.888 ± 0.025 | 0.823 ± 0.117 |
+| classical_svm | 0.754 ± 0.033 | 0.003 ± 0.004 | 0.003 ± 0.004 | n/a | n/a | n/a | 0.786 ± 0.039 | 0.690 ± 0.181 |
+| classical_rf | 0.819 ± 0.056 | 0.001 ± 0.001 | 0.001 ± 0.001 | n/a | n/a | n/a | 0.687 ± 0.079 | 0.460 ± 0.233 |
 <!-- END RESULTS -->
 
 What the baseline shows on this split:
@@ -147,3 +149,29 @@ learning rate decayed along a cosine curve (only these two compared):
 - The best epoch is now 26, 20 and 22, and inner-validation F1 is flat
   over the last epochs, so longer training is not expected to help further.
   This model is frozen as the final candidate for the single Test run.
+
+Classical baseline (#12), outside the step order: 60 hand-crafted features
+from the same fail-die input, then a classifier with library defaults and
+balanced class weights, no tuning, trained on the same training wafers (the
+inner validation wafers are unused).
+
+- Features: fail density in 13 regions (four edge strips and the inner
+  3 x 3 blocks of a 5 x 5 grid), the mean and standard deviation over 32
+  angles of each Radon projection position resampled to 20 points, and
+  seven values of the largest connected fail region (area, perimeter,
+  centroid distance from the centre, major and minor axis, eccentricity,
+  solidity). The groups follow public reimplementations of Wu, Jang and
+  Chen (2015); the paper itself could not be opened, so its exact feature
+  definitions were not checked.
+- Neither classifier is selected: random forest 0.819 ± 0.056 and linear
+  SVM 0.754 ± 0.033 against the CNN's 0.879 ± 0.018. Both pass the
+  false-alarm limit.
+- The CNN is ahead on every class except Near-full (random forest 0.93
+  against 0.81, on 9 to 18 wafers per fold). The gap is widest on Scratch
+  (0.60 and 0.48 against 0.82) and Loc (0.73 and 0.69 against 0.85).
+- On Scratch the two fail differently: the SVM finds 69% but only 37% of
+  its Scratch calls are right; the random forest is right 95% of the time
+  but finds 46%.
+- Hand-crafted features are not steadier than the CNN on Center, Edge-Ring
+  or Scratch, so on this split the CNN's remaining errors are not a
+  representation weakness that these features fix.

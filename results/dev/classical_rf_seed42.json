@@ -1,0 +1,88 @@
+{
+  "variant": "classical_rf",
+  "inputs": "fail",
+  "classical": "rf",
+  "seed": 42,
+  "wafers": {
+    "train": 34192,
+    "inner_validation": 3812,
+    "dev": 16351
+  },
+  "history": [],
+  "dev": {
+    "wafers": 16351,
+    "macro_f1_8_defects": 0.874791,
+    "macro_f1_9": 0.887243,
+    "none_flagged_matched": {
+      "all": 7.6e-05,
+      "product not in Training": 7.6e-05,
+      "in Training as defect wafers only": null,
+      "in Training with 1 to 999 'none' wafers": null,
+      "in Training with 1,000 or more 'none' wafers": null
+    },
+    "none_flagged": 0.008526,
+    "recall": {
+      "Center": 0.953291,
+      "Loc": 0.608025,
+      "Edge-Loc": 0.782609,
+      "Scratch": 0.71
+    },
+    "focus_recall": 0.763481,
+    "per_class": {
+      "none": {
+        "precision": 0.982276,
+        "recall": 0.991474,
+        "f1": 0.986854,
+        "support": 13136
+      },
+      "Center": {
+        "precision": 0.933472,
+        "recall": 0.953291,
+        "f1": 0.943277,
+        "support": 471
+      },
+      "Donut": {
+        "precision": 0.928571,
+        "recall": 0.702703,
+        "f1": 0.8,
+        "support": 37
+      },
+      "Edge-Loc": {
+        "precision": 0.756,
+        "recall": 0.782609,
+        "f1": 0.769074,
+        "support": 483
+      },
+      "Edge-Ring": {
+        "precision": 0.991066,
+        "recall": 0.99462,
+        "f1": 0.99284,
+        "support": 1673
+      },
+      "Loc": {
+        "precision": 0.960976,
+        "recall": 0.608025,
+        "f1": 0.744802,
+        "support": 324
+      },
+      "Near-full": {
+        "precision": 0.947368,
+        "recall": 1.0,
+        "f1": 0.972973,
+        "support": 18
+      },
+      "Random": {
+        "precision": 0.944954,
+        "recall": 0.944954,
+        "f1": 0.944954,
+        "support": 109
+      },
+      "Scratch": {
+        "precision": 1.0,
+        "recall": 0.71,
+        "f1": 0.830409,
+        "support": 100
+      }
+    }
+  }
+}

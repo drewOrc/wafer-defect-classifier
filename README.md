@@ -77,6 +77,24 @@ cannot establish causality.
 Full tables and reading: [docs/shift-analysis.md](docs/shift-analysis.md).
 Open question: [#7](https://github.com/drewOrc/wafer-defect-classifier/issues/7).
 
+## CNN against hand-crafted features
+
+Development split built from Training only (Test sealed), mean F1 over
+three folds. CNN: the selected residual CNN, 30 epochs. Classical: 60
+hand-crafted features (13 region densities, Radon projection profiles,
+geometry of the largest fail region) with a linear SVM or a random forest.
+
+| | 8-defect macro-F1 | Center | Donut | Edge-Loc | Edge-Ring | Loc | Near-full | Random | Scratch |
+|---|---|---|---|---|---|---|---|---|---|
+| Residual CNN | **0.879** | **0.96** | **0.83** | **0.86** | **0.99** | **0.85** | 0.81 | **0.91** | **0.82** |
+| Random forest | 0.819 | 0.92 | 0.74 | 0.80 | 0.95 | 0.73 | **0.93** | 0.87 | 0.60 |
+| Linear SVM | 0.754 | 0.93 | 0.72 | 0.76 | 0.97 | 0.69 | 0.78 | 0.71 | 0.48 |
+
+The CNN wins every class but Near-full (9 to 18 wafers per fold), and the
+gap is widest on Scratch and Loc. Hand-crafted features are not steadier on
+Center, Edge-Ring or Scratch either: the random forest's fold-to-fold
+spread is three times the CNN's. Reading: [docs/model-selection.md](docs/model-selection.md).
+
 ## From pattern to process step
 
 See [docs/pattern-to-process.md](docs/pattern-to-process.md) for sourced,

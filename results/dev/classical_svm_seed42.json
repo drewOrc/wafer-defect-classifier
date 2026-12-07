@@ -1,0 +1,88 @@
+{
+  "variant": "classical_svm",
+  "inputs": "fail",
+  "classical": "svm",
+  "seed": 42,
+  "wafers": {
+    "train": 34192,
+    "inner_validation": 3812,
+    "dev": 16351
+  },
+  "history": [],
+  "dev": {
+    "wafers": 16351,
+    "macro_f1_8_defects": 0.722864,
+    "macro_f1_9": 0.750855,
+    "none_flagged_matched": {
+      "all": 0.001979,
+      "product not in Training": 0.001979,
+      "in Training as defect wafers only": null,
+      "in Training with 1 to 999 'none' wafers": null,
+      "in Training with 1,000 or more 'none' wafers": null
+    },
+    "none_flagged": 0.040423,
+    "recall": {
+      "Center": 0.974522,
+      "Loc": 0.598765,
+      "Edge-Loc": 0.811594,
+      "Scratch": 0.88
+    },
+    "focus_recall": 0.81622,
+    "per_class": {
+      "none": {
+        "precision": 0.990492,
+        "recall": 0.959577,
+        "f1": 0.974789,
+        "support": 13136
+      },
+      "Center": {
+        "precision": 0.934827,
+        "recall": 0.974522,
+        "f1": 0.954262,
+        "support": 471
+      },
+      "Donut": {
+        "precision": 0.586957,
+        "recall": 0.72973,
+        "f1": 0.650602,
+        "support": 37
+      },
+      "Edge-Loc": {
+        "precision": 0.598473,
+        "recall": 0.811594,
+        "f1": 0.688928,
+        "support": 483
+      },
+      "Edge-Ring": {
+        "precision": 0.995745,
+        "recall": 0.979079,
+        "f1": 0.987342,
+        "support": 1673
+      },
+      "Loc": {
+        "precision": 0.713235,
+        "recall": 0.598765,
+        "f1": 0.651007,
+        "support": 324
+      },
+      "Near-full": {
+        "precision": 1.0,
+        "recall": 0.611111,
+        "f1": 0.758621,
+        "support": 18
+      },
+      "Random": {
+        "precision": 0.429719,
+        "recall": 0.981651,
+        "f1": 0.597765,
+        "support": 109
+      },
+      "Scratch": {
+        "precision": 0.34375,
+        "recall": 0.88,
+        "f1": 0.494382,
+        "support": 100
+      }
+    }
+  }
+}

@@ -11,6 +11,7 @@ from typing import Any
 import numpy as np
 from sklearn.model_selection import StratifiedGroupKFold
 
+from wm811k import classical
 from wm811k.config import Config, load_config
 from wm811k.data import canonical_fail_maps, labeled_lots, load_arrays
 from wm811k.metrics import summarize
@@ -47,6 +48,9 @@ VARIANTS: dict[str, dict[str, Any]] = {
         "epochs": 30,
         "cosine_lr": True,
     },
+    # #12: hand-crafted features, no neural network; same input as the CNN candidates
+    "classical_svm": {"inputs": "fail", "classical": "svm"},
+    "classical_rf": {"inputs": "fail", "classical": "rf"},
 }
 
 
@@ -117,22 +121,28 @@ def run(cfg: Config, seed: int, variant: str) -> dict[str, Any]:
     x = d["X"] if v["inputs"] == "raw" else canonical_fail_maps(d["X"])
     y = d["y"]
     tr, va, dev = dev_split(y, d["lots"], d["dies"], seed)
-    model, history = fit(
-        x[tr],
-        y[tr],
-        x[va],
-        y[va],
-        epochs=v.get("epochs", cfg.epochs),
-        batch_size=cfg.batch_size,
-        learning_rate=cfg.learning_rate,
-        weighting=v["weighting"],
-        seed=seed,
-        radius_channel=v["inputs"] == "fail_radius",
-        augment=v.get("augment", False),
-        residual=v.get("residual", False),
-        cosine_lr=v.get("cosine_lr", False),
-    )
-    pred, p_none = predict_with_none_prob(model, x[dev], cfg.batch_size)
+    if "classical" in v:
+        model = classical.classifier(v["classical"], seed)
+        model.fit(classical.features(x[tr]), y[tr])
+        f_dev = classical.features(x[dev])
+        pred, p_none, history = model.predict(f_dev), classical.none_score(model, f_dev), []
+    else:
+        model, history = fit(
+            x[tr],
+            y[tr],
+            x[va],
+            y[va],
+            epochs=v.get("epochs", cfg.epochs),
+            batch_size=cfg.batch_size,
+            learning_rate=cfg.learning_rate,
+            weighting=v["weighting"],
+            seed=seed,
+            radius_channel=v["inputs"] == "fail_radius",
+            augment=v.get("augment", False),
+            residual=v.get("residual", False),
+            cosine_lr=v.get("cosine_lr", False),
+        )
+        pred, p_none = predict_with_none_prob(model, x[dev], cfg.batch_size)
     # coverage from this fold's training wafers only
     groups = none_coverage(d["dies"][tr], y[tr], d["dies"][dev])
     result = {

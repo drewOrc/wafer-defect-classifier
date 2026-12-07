@@ -66,6 +66,7 @@ Each step starts from the previous step's winner:
 2. Plus geometric augmentation: 90-degree rotations and flips.
 3. Plus focal loss or a class-balanced loss.
 4. A small residual CNN.
+5. Longer training (30 epochs) with a cosine learning-rate schedule.
 
 ## Results
 
@@ -78,7 +79,8 @@ Development fold, mean ± std over seeds; 'none' flagged at 80% defect detection
 | augment | 0.578 ± 0.076 | 0.006 ± 0.007 | 0.006 ± 0.007 | n/a | n/a | n/a | 0.450 ± 0.051 | 0.017 ± 0.021 |
 | augment_focal | 0.603 ± 0.042 | 0.002 ± 0.001 | 0.002 ± 0.001 | n/a | n/a | n/a | 0.478 ± 0.038 | 0.013 ± 0.015 |
 | augment_inv_sqrt | 0.665 ± 0.051 | 0.020 ± 0.030 | 0.020 ± 0.030 | n/a | n/a | n/a | 0.526 ± 0.038 | 0.267 ± 0.074 |
-| augment_inv_sqrt_residual (selected) | 0.787 ± 0.017 | 0.000 ± 0.000 | 0.000 ± 0.000 | n/a | n/a | n/a | 0.768 ± 0.009 | 0.613 ± 0.111 |
+| augment_inv_sqrt_residual | 0.787 ± 0.017 | 0.000 ± 0.000 | 0.000 ± 0.000 | n/a | n/a | n/a | 0.768 ± 0.009 | 0.613 ± 0.111 |
+| augment_inv_sqrt_residual_long (selected) | 0.879 ± 0.018 | 0.000 ± 0.000 | 0.000 ± 0.000 | n/a | n/a | n/a | 0.888 ± 0.025 | 0.823 ± 0.117 |
 <!-- END RESULTS -->
 
 What the baseline shows on this split:
@@ -133,3 +135,15 @@ against 24k) with the step-3 training:
   Near-full falls (0.82 to 0.69, 9 to 18 wafers per fold).
 - The best epoch is the last one on every fold, so ten epochs is likely
   still too few for this model.
+
+Step 5, the step-4 model trained for 30 epochs instead of 10, with the
+learning rate decayed along a cosine curve (only these two compared):
+
+- Selected: 8-defect macro-F1 0.879 against 0.787, higher on all three
+  folds (0.90, 0.88, 0.86 against 0.77, 0.78, 0.81).
+- False alarms at 80% defect detection stay at 0.02% or less on every fold.
+- Scratch recall 0.82 from 0.61; mean focus recall 0.89 from 0.77.
+  Near-full is 0.71 to 0.86 F1 on folds of 9 to 10 wafers.
+- The best epoch is now 26, 20 and 22, and inner-validation F1 is flat
+  over the last epochs, so longer training is not expected to help further.
+  This model is frozen as the final candidate for the single Test run.

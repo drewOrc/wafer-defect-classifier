@@ -3,7 +3,7 @@ import pytest
 import torch
 from torch import nn
 
-from wm811k.model import WaferCNN, radius_grid
+from wm811k.model import ResidualCNN, WaferCNN, radius_grid
 from wm811k.train import (
     FocalLoss,
     class_weights,
@@ -152,3 +152,12 @@ def test_focal_loss_is_cross_entropy_at_gamma_zero_and_discounts_easy_wafers():
     easy = FocalLoss()(logits[:1], target[:1]) / nn.functional.cross_entropy(logits[:1], target[:1])
     hard = FocalLoss()(logits[1:], target[1:]) / nn.functional.cross_entropy(logits[1:], target[1:])
     assert easy < hard
+
+
+def test_residual_cnn_runs_on_both_inputs_and_is_larger_than_the_small_cnn():
+    torch.manual_seed(0)
+    maps = np.random.default_rng(0).integers(0, 3, size=(3, 16, 16)).astype(np.uint8)
+    for radius in (False, True):
+        assert predict(ResidualCNN(radius_channel=radius), maps, 2).shape == (3,)
+    size = lambda m: sum(p.numel() for p in m.parameters())  # noqa: E731
+    assert size(ResidualCNN()) > 4 * size(WaferCNN())

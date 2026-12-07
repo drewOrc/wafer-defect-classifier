@@ -32,6 +32,45 @@ class WaferCNN(nn.Module):
         return self.head(self.features(x).mean(dim=(2, 3)))
 
 
+class _Residual(nn.Module):
+    """Two 3x3 convs with a skip; stride 2 halves the map and a 1x1 conv matches the skip."""
+
+    def __init__(self, c_in: int, c_out: int, stride: int) -> None:
+        super().__init__()
+        self.body = nn.Sequential(
+            nn.Conv2d(c_in, c_out, 3, stride, 1, bias=False),
+            nn.BatchNorm2d(c_out),
+            nn.ReLU(),
+            nn.Conv2d(c_out, c_out, 3, 1, 1, bias=False),
+            nn.BatchNorm2d(c_out),
+        )
+        self.skip = (
+            nn.Identity()
+            if stride == 1 and c_in == c_out
+            else nn.Sequential(nn.Conv2d(c_in, c_out, 1, stride, bias=False), nn.BatchNorm2d(c_out))
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return torch.relu(self.body(x) + self.skip(x))
+
+
+class ResidualCNN(WaferCNN):
+    """A small residual network on the same input and head as WaferCNN; about 156k parameters."""
+
+    def __init__(self, n_classes: int = len(CLASSES), radius_channel: bool = False) -> None:
+        super().__init__(n_classes, radius_channel)
+        c_in = 2 if radius_channel else 1
+        self.features = nn.Sequential(
+            nn.Conv2d(c_in, 16, 3, padding=1, bias=False),
+            nn.BatchNorm2d(16),
+            nn.ReLU(),
+            _Residual(16, 16, 1),
+            _Residual(16, 32, 2),
+            _Residual(32, 64, 2),
+            _Residual(64, 64, 2),
+        )
+
+
 def radius_grid(size: int) -> torch.Tensor:
     """Distance from the map centre, 1 at the edge midpoints, shape (1, 1, size, size)."""
     c = (torch.arange(size, dtype=torch.float32) + 0.5) / size * 2 - 1

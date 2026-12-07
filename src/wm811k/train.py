@@ -18,7 +18,7 @@ from wm811k import CLASSES
 from wm811k.config import Config, load_config
 from wm811k.data import canonical_fail_maps, labeled_lots, load_arrays
 from wm811k.metrics import plot_confusion, summarize
-from wm811k.model import WaferCNN, to_tensor
+from wm811k.model import ResidualCNN, WaferCNN, to_tensor
 
 
 def set_determinism(seed: int, threads: int) -> None:
@@ -98,10 +98,11 @@ def fit(
     seed: int,
     radius_channel: bool = False,
     augment: bool = False,
+    residual: bool = False,
 ) -> tuple[nn.Module, list[dict[str, float]]]:
     """Keeps the epoch with the best validation macro-F1; test is never seen here."""
     torch.manual_seed(seed)
-    model = WaferCNN(radius_channel=radius_channel)
+    model = (ResidualCNN if residual else WaferCNN)(radius_channel=radius_channel)
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
     loss_fn = (
         FocalLoss()

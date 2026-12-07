@@ -31,6 +31,13 @@ VARIANTS: dict[str, dict[str, Any]] = {
     # step 3: two losses on top of the step-2 winner
     "augment_focal": {"inputs": "fail_radius", "weighting": "focal", "augment": True},
     "augment_inv_sqrt": {"inputs": "fail_radius", "weighting": "inv_sqrt", "augment": True},
+    # step 4: a small residual CNN with the step-3 winner's training
+    "augment_inv_sqrt_residual": {
+        "inputs": "fail_radius",
+        "weighting": "inv_sqrt",
+        "augment": True,
+        "residual": True,
+    },
 }
 
 
@@ -113,6 +120,7 @@ def run(cfg: Config, seed: int, variant: str) -> dict[str, Any]:
         seed=seed,
         radius_channel=v["inputs"] == "fail_radius",
         augment=v.get("augment", False),
+        residual=v.get("residual", False),
     )
     pred, p_none = predict_with_none_prob(model, x[dev], cfg.batch_size)
     # coverage from this fold's training wafers only

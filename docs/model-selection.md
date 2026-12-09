@@ -191,3 +191,21 @@ validation lots and scored Test once per seed (results/final/):
 - Focus recall 0.62 (Center 0.66, Loc 0.57, Edge-Loc 0.68, Scratch 0.57).
 
 No further model changes are scored on Test.
+
+## Where Center and Loc go, development split
+
+Confusion summed over the three folds (results/dev/, frozen model; Test
+confusion is not used for this):
+
+| True class | Wafers | Recall | Largest misses |
+|---|---|---|---|
+| Center | 2,981 | 0.976 | none 1.1%, Loc 0.7%, Random 0.4% |
+| Loc | 972 | 0.864 | Edge-Loc 6.1%, none 3.1%, Center 3.0% |
+
+On this split Loc is mostly confused with other defects (about 10%), not
+with 'none' (3%), and Center is nearly solved. Test recall is 0.66 for
+Center and 0.57 for Loc, so the development split does not reproduce
+the Test misses. A change chosen to fix these development errors would
+be selected on errors that are not the ones that cost Test, so none was
+run. A split that holds out whole products, or a new batch of labeled
+lots, is needed before Center and Loc work can be selected honestly.

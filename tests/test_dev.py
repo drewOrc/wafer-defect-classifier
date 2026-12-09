@@ -20,6 +20,10 @@ def test_test_rows_never_reach_the_development_run(tmp_path):
     r = dev.run(cfg, 42, dev.BASELINE)
     assert sum(r["wafers"].values()) == int((~arrays["is_test"]).sum())
     assert (cfg.results_dir / "dev" / "baseline_seed42.json").exists()
+    assert np.asarray(r["dev"]["confusion"]).sum() == r["wafers"]["dev"]
+    p = np.load(tmp_path / "dev_predictions" / "baseline_seed42.npz")
+    assert len(p["index"]) == len(p["pred"]) == r["wafers"]["dev"]
+    assert (np.asarray(r["dev"]["confusion"]).diagonal().sum()) == (p["y"] == p["pred"]).sum()
 
 
 def test_lot_proxy_groups_join_lots_that_share_a_proxy():

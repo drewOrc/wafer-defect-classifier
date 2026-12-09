@@ -112,6 +112,7 @@ def score(
         "recall": recall,
         "focus_recall": round(mean(recall.values()), 6),
         "per_class": s["per_class"],
+        "confusion": s["confusion"],
     }
 
 
@@ -154,6 +155,10 @@ def run(cfg: Config, seed: int, variant: str) -> dict[str, Any]:
         "history": history,
         "dev": score(y[dev], pred, p_none, groups),
     }
+    # per-wafer predictions for error analysis; under data/ because they index the dataset
+    preds = cfg.arrays_path.parent / "dev_predictions" / f"{variant}_seed{seed}.npz"
+    preds.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(preds, index=dev, y=y[dev], pred=pred, p_none=p_none)
     out = cfg.results_dir / "dev" / f"{variant}_seed{seed}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")

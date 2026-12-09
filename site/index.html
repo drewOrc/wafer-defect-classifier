@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wafer Map Case Study</title>
-<meta name="description" content="Why a wafer-map defect classifier that scores 0.72 on validation drops to 0.41 on test, and what that means before deployment.">
+<meta name="description" content="A wafer-map defect classifier that dropped from 0.72 on validation to 0.41 on test, what caused it, and the final model scored once on test: 0.668, with the gap that remains.">
 <style>
   :root {
     --bg: #000; --panel: #0f0f0f; --line: #2a2e39; --grid: #1e222d;
@@ -65,26 +65,32 @@
 <body>
 <main>
   <p class="crumb"><a href="https://github.com/drewOrc/wafer-defect-classifier">wafer-defect-classifier</a> / case study</p>
-  <h1>A good validation score did not survive the test set</h1>
+  <h1>A good validation score did not survive the test set, until the model was chosen on a harder split</h1>
   <p class="lede">This started as a defect-pattern classifier benchmark on WM-811K wafer maps
   and became an investigation into why the model's false alarms depend on which product a
-  normal wafer belongs to.</p>
+  normal wafer belongs to. The final model was chosen on a development split built from
+  Training and then scored on test once.</p>
 
   <div class="cards">
-    <div class="card"><span class="label">Validation macro-F1</span><b>0.72</b><span class="sub">lots held out from training</span></div>
-    <div class="card"><span class="label">Test macro-F1</span><b class="down">0.41</b><span class="sub"><span class="down">−0.31</span> vs validation; logistic regression <span>0.26</span></span></div>
-    <div class="card"><span class="label">Normal wafers falsely flagged</span><b class="down">31%</b><span class="sub">at 80% defect detection, labeled data only</span></div>
-    <div class="card"><span class="label">After adding normal-like wafers</span><b class="up">20%</b><span class="sub"><span class="up">−11 pts</span>, lower in all 3 seeds; control <b style="display:inline;font-size:13px;color:var(--muted)">42%</b></span></div>
+    <div class="card"><span class="label">Final test macro-F1, 8 defect classes</span><b class="up">0.668</b><span class="sub">from 0.436 for the earlier pick; scored once</span></div>
+    <div class="card"><span class="label">Normal wafers falsely flagged</span><b class="up">2.7%</b><span class="sub">at 80% defect detection; from 23%</span></div>
+    <div class="card"><span class="label">Scratch F1</span><b class="up">0.54</b><span class="sub">from 0.00: the earlier pick found almost none</span></div>
+    <div class="card"><span class="label">Development split → test</span><b class="down">0.879 → 0.668</b><span class="sub">the shift is smaller, not gone</span></div>
   </div>
 
   <nav class="tabs" aria-label="Sections">
     <a href="#problem">Problem</a><a href="#finding">Finding</a><a href="#checks">Checks</a>
-    <a href="#intervention">Intervention</a><a href="#input">Removing the outline</a><a href="#practice">In practice</a><a href="#limits">Limits</a>
+    <a href="#intervention">Intervention</a><a href="#input">Removing the outline</a><a href="#final">Final model</a><a href="#practice">In practice</a><a href="#limits">Limits</a>
   </nav>
 
   <section id="problem">
     <h2>The problem</h2>
-    <p>The CNN scores 0.72 macro-F1 on validation and 0.41 on test. It beats simple
+    <div class="cards">
+      <div class="card"><span class="label">Validation macro-F1</span><b>0.72</b><span class="sub">lots held out from training</span></div>
+      <div class="card"><span class="label">Test macro-F1</span><b class="down">0.41</b><span class="sub"><span class="down">−0.31</span> vs validation; logistic regression <span>0.26</span></span></div>
+      <div class="card"><span class="label">Normal wafers falsely flagged</span><b class="down">31%</b><span class="sub">at 80% defect detection, labeled data only</span></div>
+    </div>
+    <p>The first CNN scores 0.72 macro-F1 on validation and 0.41 on test. It beats simple
     baselines, so it learned something, and validation already holds out whole lots, so the
     usual leak is not the explanation. On test, many normal wafers are flagged as defects,
     and most real Center, Loc and Scratch wafers are missed.</p>
@@ -128,6 +134,10 @@
     rate (80% of defect wafers flagged), false alarms fall from 31% to 20%, lower in all three
     seeds; the control rises to 42%. The gain is about the same on proxies Training never saw
     as on the ones that lacked normal examples, so it does not isolate coverage as the cause.</p>
+    <div class="cards">
+      <div class="card"><span class="label">After adding normal-like wafers</span><b class="up">20%</b><span class="sub"><span class="up">−11 pts</span>, lower in all 3 seeds</span></div>
+      <div class="card"><span class="label">Control: same normal wafers again</span><b class="down">42%</b><span class="sub">rises instead</span></div>
+    </div>
   </section>
 
   <section id="input">
@@ -150,6 +160,27 @@
     needs to know where on the wafer a fail die sits.</p>
   </section>
 
+  <section id="final">
+    <h2>The final model, scored on test once</h2>
+    <p>Test had been scored for several variants, so further choices moved to a development
+    split built from Training alone: related lots kept together, three of five folds, and a
+    fixed rule (best defect macro-F1 among candidates whose false alarms stay within 2 points
+    of the baseline). One change was added at a time: augmentation by rotation and flipping,
+    class weights, a small residual network, and longer training with a decaying learning
+    rate. A classical baseline with hand-crafted features was checked as well and lost on
+    every class but Near-full.</p>
+    <div class="cards">
+      <div class="card"><span class="label">Development split</span><b>0.879</b><span class="sub">8-defect macro-F1, folds from Training</span></div>
+      <div class="card"><span class="label">Test, scored once</span><b class="down">0.668</b><span class="sub">same model, 3 seeds within 0.004</span></div>
+      <div class="card"><span class="label">Worst product group</span><b class="down">4.5%</b><span class="sub">false alarms where Training saw only defect wafers; 0.5% where it saw 1,000+ normal ones</span></div>
+    </div>
+    <p>False alarms at 80% defect detection fall from 23% to 2.7%, and Scratch, which the
+    earlier pick almost never found, reaches 0.54 F1. Center and Loc are now the weakest
+    classes, near 0.55. The drop from 0.879 to 0.668 says the development split is still
+    easier than test: it shrinks the gap between Training and Test but does not remove it,
+    and product coverage still shows in the false alarms.</p>
+  </section>
+
   <section id="practice">
     <h2>In practice</h2>
     <p class="callout">Before deploying a wafer-map classifier, do not stop at overall F1.
@@ -164,9 +195,9 @@
       <li>No real product ID: die count is a proxy, and different products can share it.</li>
       <li>The added "normal" wafers were unlabeled, so some likely carry a pattern; the
       intervention mixes coverage with label noise and class mix.</li>
-      <li>Test has now been scored for several variants. Each choice was made on validation,
-      but a harder development split built from Training is still to come, so 0.50 compares
-      inputs rather than measuring final performance.</li>
+      <li>Test was scored for several variants before the development split existed, so it is
+      not a clean holdout for the project as a whole. The final model was chosen without
+      looking at test, and test was scored for it once per seed.</li>
       <li>WM-811K has no reliable time order, so the lot-level p-chart analysis in the repo is
       exploratory, not real-time production SPC.</li>
     </ul>

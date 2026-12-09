@@ -1,4 +1,5 @@
-"""Results blocks in README and docs/shift-analysis.md from results/*.json.
+"""Results blocks in README, docs/shift-analysis.md and docs/model-selection.md from
+results/*.json.
 
 `--check` exits 1 when either file is stale."""
 
@@ -14,6 +15,7 @@ from statistics import mean, stdev
 from wm811k import CLASSES
 
 BEGIN, END = "<!-- BEGIN RESULTS -->", "<!-- END RESULTS -->"
+FINAL_BEGIN, FINAL_END = "<!-- BEGIN FINAL TEST -->", "<!-- END FINAL TEST -->"
 
 
 def _load(paths: list[Path]) -> list[dict]:
@@ -197,28 +199,37 @@ def input_lines(results: Path) -> list[str]:
 INPUT_LABEL = {"raw": "raw map", "fail": "fail dies only", "fail_radius": "fail dies + radius"}
 
 
-def build(results: Path) -> str:
+def _label(setting: tuple[str, str]) -> str:
+    loss = "plain loss" if setting[1] == "none" else "class-weighted loss"
+    return f"WaferCNN, {INPUT_LABEL[setting[0]]}, {loss}"
+
+
+def _cnn_runs(results: Path) -> tuple[dict[tuple[str, str], list[dict]], tuple[str, str]]:
     # intervention runs are reported in their own table
     cnn_files = list((results / "runs").glob("cnn_*_seed*.json"))
     cnn = [r for r in _load(cnn_files) if "extra_none" not in r]
-    base = _load(list((results / "runs").glob("baselines_seed*.json")))
-    if not cnn or not base:
+    if not cnn:
         raise SystemExit(f"no run files under {results / 'runs'}")
     by_setting: dict[tuple[str, str], list[dict]] = {}
     for r in cnn:
         by_setting.setdefault((r.get("input", "raw"), r["class_weighting"]), []).append(r)
-    order = sorted(by_setting, key=lambda k: (list(INPUT_LABEL).index(k[0]), k[1]))
-    seeds = sorted({r["seed"] for r in cnn})
-
-    def label(setting: tuple[str, str]) -> str:
-        loss = "plain loss" if setting[1] == "none" else "class-weighted loss"
-        return f"WaferCNN, {INPUT_LABEL[setting[0]]}, {loss}"
 
     # chosen on validation only, as in docs/methodology.md
     def val_mean(setting: tuple[str, str]) -> float:
         return mean(r["validation"]["macro_f1_9"] for r in by_setting[setting])
 
-    chosen = max(order, key=val_mean)
+    order = sorted(by_setting, key=lambda k: (list(INPUT_LABEL).index(k[0]), k[1]))
+    return {k: by_setting[k] for k in order}, max(order, key=val_mean)
+
+
+def build(results: Path) -> str:
+    by_setting, chosen = _cnn_runs(results)
+    base = _load(list((results / "runs").glob("baselines_seed*.json")))
+    if not base:
+        raise SystemExit(f"no run files under {results / 'runs'}")
+    order = list(by_setting)
+    seeds = sorted({r["seed"] for rs in by_setting.values() for r in rs})
+    label = _label
 
     summary = json.loads((results / "data_summary.json").read_text(encoding="utf-8"))
     pc = summary["per_class"]
@@ -319,11 +330,67 @@ def build_dev(results: Path) -> str:
     return "\n".join(out)
 
 
-def render(readme: str, block: str) -> str:
-    pattern = re.compile(re.escape(BEGIN) + ".*?" + re.escape(END), re.S)
+def build_final(results: Path) -> str:
+    """The one Test run of the model frozen on the development split, next to the
+    development split and the Test pick made on validation before it existed."""
+    from wm811k import dev
+
+    final = [r["test"] for r in _load(list((results / "final").glob("*_seed*.json")))]
+    dev_runs = [r["dev"] for r in dev.load_runs(results).get(dev.FINAL, [])]
+    by_setting, chosen = _cnn_runs(results)
+    earlier = [r["test"] for r in by_setting[chosen]]
+    # matched false alarms of the earlier pick were measured by `make shift`
+    shift_file = dict((k, f) for (_, f), k in zip(INPUT_ARMS, INPUT_LABEL, strict=True))[chosen[0]]
+    shift_path = results / shift_file
+    sh = json.loads(shift_path.read_text(encoding="utf-8")) if shift_path.exists() else None
+    matched = "test_none_flagged_at_matched_detection"
+    shift = sh["per_seed"] if sh and sh["weighting"] == chosen[1] else []
+
+    def cell(values: list) -> str:
+        return "n/a" if not values or None in values else _ms(values)
+
+    groups = list(final[0]["none_flagged_matched"])
+    out = [
+        f"| | Development split | Test, {_label(chosen)} (selected on validation) "
+        "| Test, final model |",
+        "|---|---|---|---|",
+    ]
+    for name, key in (
+        ("Macro-F1 (8 defects)", "macro_f1_8_defects"),
+        ("Macro-F1 (9)", "macro_f1_9"),
+    ):
+        out.append(
+            f"| {name} | {cell([d[key] for d in dev_runs])} | {cell([e[key] for e in earlier])} "
+            f"| {cell([f[key] for f in final])} |"
+        )
+    for g in groups:
+        name = "'none' flagged at 80% defect detection" + ("" if g == "all" else f", {g}")
+        # development folds count coverage differently, so only the overall rate is shown
+        d = [r["none_flagged_matched"]["all"] for r in dev_runs] if g == "all" else []
+        out.append(
+            f"| {name} | {cell(d)} | {cell([r[matched].get(g) for r in shift])} "
+            f"| {cell([f['none_flagged_matched'][g] for f in final])} |"
+        )
+    out += [
+        "",
+        "| Class | Test wafers | F1, selected on validation | F1 | Precision | Recall |",
+        "|---|---|---|---|---|---|",
+    ]
+    for c in CLASSES:
+        pcs = [f["per_class"][c] for f in final]
+        out.append(
+            f"| {c} | {pcs[0]['support']:,} | {_ms([e['per_class'][c]['f1'] for e in earlier])} "
+            f"| {_ms([p['f1'] for p in pcs])} | {_ms([p['precision'] for p in pcs])} "
+            f"| {_ms([p['recall'] for p in pcs])} |"
+        )
+    return "\n".join(out)
+
+
+def render(readme: str, block: str, begin: str = BEGIN, end: str = END) -> str:
+    pattern = re.compile(re.escape(begin) + ".*?" + re.escape(end), re.S)
     if not pattern.search(readme):
-        raise SystemExit(f"README has no {BEGIN} ... {END} markers")
-    return pattern.sub(lambda _: f"{BEGIN}\n{block}\n{END}", readme)
+        raise SystemExit(f"README has no {begin} ... {end} markers")
+    return pattern.sub(lambda _: f"{begin}\n{block}\n{end}", readme)
 
 
 def main() -> int:
@@ -334,15 +401,19 @@ def main() -> int:
     ap.add_argument("--dev-doc", type=Path, default=Path("docs/model-selection.md"))
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
-    targets = [(args.readme, build(args.results))]
+    readme = [(build(args.results), BEGIN, END)]
+    if list((args.results / "final").glob("*_seed*.json")):
+        readme.append((build_final(args.results), FINAL_BEGIN, FINAL_END))
+    targets = [(args.readme, readme)]
     if (args.results / "shift.json").exists():
-        targets.append((args.shift_doc, build_shift(args.results)))
+        targets.append((args.shift_doc, [(build_shift(args.results), BEGIN, END)]))
     if list((args.results / "dev").glob("*_seed*.json")):
-        targets.append((args.dev_doc, build_dev(args.results)))
+        targets.append((args.dev_doc, [(build_dev(args.results), BEGIN, END)]))
     stale = 0
-    for path, block in targets:
-        old = path.read_text(encoding="utf-8")
-        new = render(old, block)
+    for path, blocks in targets:
+        old = new = path.read_text(encoding="utf-8")
+        for block, begin, end in blocks:
+            new = render(new, block, begin, end)
         if not args.check:
             path.write_text(new, encoding="utf-8")
             print(f"wrote results block to {path}")

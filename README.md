@@ -45,27 +45,29 @@ dihedral augmentation, 30 epochs with a cosine learning rate. Trained on
 Training minus a 10% lot-grouped inner validation used only to pick the
 epoch, then scored on Test once per seed (`make final-test` refuses a rerun).
 
-| | Selected on validation (above) | Final model |
-|---|---|---|
-| Test macro-F1 (8 defects) | 0.436 ± 0.040 | 0.668 ± 0.002 |
-| Test macro-F1 (9) | 0.496 ± 0.036 | 0.703 ± 0.002 |
-| 'none' flagged at 80% defect detection | 0.227 ± 0.053 | 0.027 ± 0.001 |
-| same, product not in Training | 0.249 ± 0.117 | 0.019 ± 0.001 |
-| same, product in Training as defect wafers only | 0.254 ± 0.032 | 0.045 ± 0.001 |
-| same, product with 1 to 999 'none' wafers in Training | 0.295 ± 0.052 | 0.024 ± 0.003 |
-| same, product with 1,000 or more 'none' wafers in Training | 0.009 ± 0.002 | 0.005 ± 0.000 |
+<!-- BEGIN FINAL TEST -->
+| | Development split | Test, WaferCNN, fail dies + radius, plain loss (selected on validation) | Test, final model |
+|---|---|---|---|
+| Macro-F1 (8 defects) | 0.879 ± 0.018 | 0.436 ± 0.040 | 0.668 ± 0.002 |
+| Macro-F1 (9) | 0.891 ± 0.016 | 0.496 ± 0.036 | 0.703 ± 0.002 |
+| 'none' flagged at 80% defect detection | 0.000 ± 0.000 | 0.227 ± 0.053 | 0.027 ± 0.001 |
+| 'none' flagged at 80% defect detection, product not in Training | n/a | 0.249 ± 0.117 | 0.019 ± 0.001 |
+| 'none' flagged at 80% defect detection, in Training as defect wafers only | n/a | 0.254 ± 0.032 | 0.045 ± 0.001 |
+| 'none' flagged at 80% defect detection, in Training with 1 to 999 'none' wafers | n/a | 0.295 ± 0.052 | 0.024 ± 0.003 |
+| 'none' flagged at 80% defect detection, in Training with 1,000 or more 'none' wafers | n/a | 0.009 ± 0.002 | 0.005 ± 0.000 |
 
-| Class | Test wafers | F1 | Precision | Recall |
-|---|---|---|---|---|
-| none | 110,701 | 0.981 ± 0.001 | 0.984 ± 0.001 | 0.977 ± 0.003 |
-| Center | 832 | 0.563 ± 0.009 | 0.492 ± 0.017 | 0.659 ± 0.035 |
-| Donut | 146 | 0.669 ± 0.022 | 0.692 ± 0.076 | 0.664 ± 0.110 |
-| Edge-Loc | 2,772 | 0.631 ± 0.004 | 0.590 ± 0.010 | 0.679 ± 0.013 |
-| Edge-Ring | 1,126 | 0.766 ± 0.018 | 0.938 ± 0.022 | 0.649 ± 0.036 |
-| Loc | 1,973 | 0.528 ± 0.024 | 0.495 ± 0.060 | 0.571 ± 0.029 |
-| Near-full | 95 | 0.926 ± 0.009 | 0.896 ± 0.024 | 0.958 ± 0.011 |
-| Random | 257 | 0.717 ± 0.014 | 0.763 ± 0.037 | 0.677 ± 0.026 |
-| Scratch | 693 | 0.543 ± 0.009 | 0.518 ± 0.032 | 0.573 ± 0.019 |
+| Class | Test wafers | F1, selected on validation | F1 | Precision | Recall |
+|---|---|---|---|---|---|
+| none | 110,701 | 0.977 ± 0.001 | 0.981 ± 0.001 | 0.984 ± 0.001 | 0.977 ± 0.003 |
+| Center | 832 | 0.288 ± 0.107 | 0.563 ± 0.009 | 0.492 ± 0.017 | 0.659 ± 0.035 |
+| Donut | 146 | 0.431 ± 0.046 | 0.669 ± 0.022 | 0.692 ± 0.076 | 0.664 ± 0.110 |
+| Edge-Loc | 2,772 | 0.450 ± 0.068 | 0.631 ± 0.004 | 0.590 ± 0.010 | 0.679 ± 0.013 |
+| Edge-Ring | 1,126 | 0.679 ± 0.052 | 0.766 ± 0.018 | 0.938 ± 0.022 | 0.649 ± 0.036 |
+| Loc | 1,973 | 0.282 ± 0.105 | 0.528 ± 0.024 | 0.495 ± 0.060 | 0.571 ± 0.029 |
+| Near-full | 95 | 0.689 ± 0.217 | 0.926 ± 0.009 | 0.896 ± 0.024 | 0.958 ± 0.011 |
+| Random | 257 | 0.667 ± 0.058 | 0.717 ± 0.014 | 0.763 ± 0.037 | 0.677 ± 0.026 |
+| Scratch | 693 | 0.001 ± 0.002 | 0.543 ± 0.009 | 0.518 ± 0.032 | 0.573 ± 0.019 |
+<!-- END FINAL TEST -->
 
 - Defect macro-F1 rises from 0.44 to 0.67 and false alarms at matched
   detection fall from 23% to 3%; the seed spread shrinks about twentyfold.

@@ -9,6 +9,7 @@ from wm811k.report import (
     END,
     build,
     build_dev,
+    build_final,
     build_shift,
     input_lines,
     intervention_lines,
@@ -262,3 +263,33 @@ def test_dev_table_marks_the_selected_candidate(tmp_path):
         (tmp_path / "dev" / f"baseline_seed{seed}.json").write_text(json.dumps(run))
     block = build_dev(tmp_path)
     assert "| baseline (selected) | 0.500 ± 0.000 | 0.200 ± 0.000 | 0.300 ± 0.000 |" in block
+
+
+def test_final_block_sets_the_final_test_run_beside_dev_and_the_earlier_pick(tmp_path):
+    from wm811k import dev
+
+    _write_runs(tmp_path)  # earlier pick: raw map, class-weighted (validation tie keeps first)
+    flagged = {"all": 0.03, "product not in Training": 0.02}
+    for seed, f1 in ((42, 0.6), (43, 0.8)):
+        res = {**_metrics(f1), "none_flagged_matched": flagged}
+        for sub, key in (("final", "test"), ("dev", "dev")):
+            (tmp_path / sub).mkdir(exist_ok=True)
+            run = {"variant": dev.FINAL, "seed": seed, key: res}
+            (tmp_path / sub / f"{dev.FINAL}_seed{seed}.json").write_text(json.dumps(run))
+    block = build_final(tmp_path)
+    assert "| Macro-F1 (8 defects) | 0.350 ± 0.071 | 0.250 ± 0.000 | 0.350 ± 0.071 |" in block
+    # no `make shift` file for the earlier pick, and dev folds have no comparable groups
+    row = "| 'none' flagged at 80% defect detection, product not in Training | n/a | n/a |"
+    assert row in block
+    assert "| Scratch | 3 | 0.500 ± 0.000 | 0.700 ± 0.141 |" in block
+    (tmp_path / "shift.json").write_text(
+        json.dumps(
+            {
+                "weighting": "inv_sqrt",
+                "per_seed": [{"test_none_flagged_at_matched_detection": {"all": 0.2}}] * 2,
+            }
+        )
+    )
+    assert "| 'none' flagged at 80% defect detection | 0.030 ± 0.000 | 0.200 ± 0.000 |" in (
+        build_final(tmp_path)
+    )

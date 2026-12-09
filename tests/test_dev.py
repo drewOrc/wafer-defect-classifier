@@ -1,6 +1,7 @@
 import dataclasses
 
 import numpy as np
+import pytest
 
 from tests.test_pipeline import _setup
 from wm811k import dev
@@ -64,3 +65,12 @@ def test_selection_rule_needs_no_worse_false_alarms_then_f1_then_focus_recall():
     # within 0.005 of the best F1 counts as a tie; focus recall decides
     tied = {"baseline": base, "a": _runs(0.45, 0.1, 0.2), "b": _runs(0.447, 0.2, 0.5)}
     assert dev.select(tied) == "b"
+
+
+def test_final_test_scores_test_once_and_refuses_a_second_run(tmp_path):
+    cfg, arrays = _setup(tmp_path)
+    r = dev.final_test(cfg, 42)
+    assert r["wafers"]["test"] == int(arrays["is_test"].sum())
+    assert sum(map(sum, r["test"]["confusion"])) == int(arrays["is_test"].sum())
+    with pytest.raises(SystemExit, match="once"):
+        dev.final_test(cfg, 42)

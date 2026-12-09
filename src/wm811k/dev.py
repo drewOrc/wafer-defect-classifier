@@ -25,6 +25,7 @@ FALSE_ALARM_TOLERANCE = 0.02
 FOCUS = ("Center", "Loc", "Edge-Loc", "Scratch")
 TIE = 0.005
 BASELINE = "baseline"
+FINAL = "augment_inv_sqrt_residual_long"  # frozen on the development split (step 5)
 # Candidates in the order of docs/model-selection.md; each later step adds to the previous winner.
 VARIANTS: dict[str, dict[str, Any]] = {
     BASELINE: {"inputs": "fail_radius", "weighting": "none"},
@@ -159,6 +160,57 @@ def run(cfg: Config, seed: int, variant: str) -> dict[str, Any]:
     return result
 
 
+def final_test(cfg: Config, seed: int) -> dict[str, Any]:
+    """The one Test run of the frozen model: trained on Training (minus lot-held-out inner
+    validation for epoch choice), scored on Test. Refuses to run twice for a seed."""
+    out = cfg.results_dir / "final" / f"{FINAL}_seed{seed}.json"
+    if out.exists():
+        raise SystemExit(f"{out} exists: Test is scored once per seed; delete it on purpose")
+    v = VARIANTS[FINAL]
+    set_determinism(seed, cfg.threads)
+    a = load_arrays(cfg.arrays_path)
+    x, y, is_test = canonical_fail_maps(a["X"]), a["y"], a["is_test"]
+    dies = a["w_dies"][a["w_label"] >= 0]
+    train_idx, test_idx = np.flatnonzero(~is_test), np.flatnonzero(is_test)
+    tr, va = split_train_val(y[train_idx], labeled_lots(a)[train_idx], INNER_FRACTION, seed)
+    tr, va = train_idx[tr], train_idx[va]
+    model, history = fit(
+        x[tr],
+        y[tr],
+        x[va],
+        y[va],
+        epochs=v["epochs"],
+        batch_size=cfg.batch_size,
+        learning_rate=cfg.learning_rate,
+        weighting=v["weighting"],
+        seed=seed,
+        radius_channel=True,
+        augment=True,
+        residual=True,
+        cosine_lr=True,
+    )
+    pred, p_none = predict_with_none_prob(model, x[test_idx], cfg.batch_size)
+    groups = none_coverage(dies[tr], y[tr], dies[test_idx])
+    result = {
+        "variant": FINAL,
+        **v,
+        "seed": seed,
+        "wafers": {
+            "train": int(len(tr)),
+            "inner_validation": int(len(va)),
+            "test": int(len(test_idx)),
+        },
+        "history": history,
+        "test": {
+            **score(y[test_idx], pred, p_none, groups),
+            "confusion": summarize(y[test_idx], pred)["confusion"],
+        },
+    }
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    return result
+
+
 def summary(runs: list[dict[str, Any]]) -> dict[str, float]:
     devs = [r["dev"] for r in runs]
     return {
@@ -191,7 +243,15 @@ def main() -> None:
     ap.add_argument("--config", type=Path, required=True)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--variant", choices=list(VARIANTS), default=BASELINE)
+    ap.add_argument("--final-test", action="store_true", help="the one Test run of FINAL")
     args = ap.parse_args()
+    if args.final_test:
+        t = final_test(load_config(args.config), args.seed)["test"]
+        print(
+            f"test {FINAL} seed {args.seed}: macro-F1 (8) {t['macro_f1_8_defects']:.4f}, "
+            f"'none' flagged at matched detection {t['none_flagged_matched']['all']:.4f}"
+        )
+        return
     r = run(load_config(args.config), args.seed, args.variant)
     d = r["dev"]
     print(

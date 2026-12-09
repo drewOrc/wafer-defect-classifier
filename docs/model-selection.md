@@ -175,3 +175,19 @@ inner validation wafers are unused).
 - Hand-crafted features are not steadier than the CNN on Center, Edge-Ring
   or Scratch, so on this split the CNN's remaining errors are not a
   representation weakness that these features fix.
+
+## Test, once
+
+`make final-test` trained the frozen model on Training minus the inner
+validation lots and scored Test once per seed (results/final/):
+
+- 8-defect macro-F1 0.668 ± 0.002 (development split 0.879 ± 0.018;
+  the earlier Test pick 0.436 ± 0.040).
+- 'none' flagged at 80% defect detection 0.027 ± 0.001, against 0.227 ±
+  0.053 for the earlier Test pick. The development split predicted 0.02%
+  or less, so the gap to Test is smaller but not closed.
+- Highest false-alarm group: products seen in Training only as defect
+  wafers, 0.045. Products with 1,000 or more 'none' wafers: 0.005.
+- Focus recall 0.62 (Center 0.66, Loc 0.57, Edge-Loc 0.68, Scratch 0.57).
+
+No further model changes are scored on Test.

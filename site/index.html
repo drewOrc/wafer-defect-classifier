@@ -198,6 +198,8 @@
       <li>Test was scored for several variants before the development split existed, so it is
       not a clean holdout for the project as a whole. The final model was chosen without
       looking at test, and test was scored for it once per seed.</li>
+      <li>Holding out the latest training lots still does not reproduce the test gap for Center
+      and Loc, so the cause of that gap is not yet known.</li>
       <li>WM-811K has no reliable time order, so the lot-level p-chart analysis in the repo is
       exploratory, not real-time production SPC.</li>
     </ul>

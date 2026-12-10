@@ -73,6 +73,8 @@ epoch, then scored on Test once per seed (`make final-test` refuses a rerun).
   detection fall from 23% to 3%; the seed spread shrinks about twentyfold.
 - Scratch goes from 0.00 to 0.54 F1. Center and Loc are the weakest classes
   now, near 0.55.
+- Holding out the latest Training lots still does not reproduce the Test
+  gap for Center and Loc ([details](docs/model-selection.md#drift-check-latest-training-lots-held-out)).
 - Still far below the development split's 0.879: the shift between
   Training and Test is reduced, not gone.
 - Products seen in Training only as defect wafers are still flagged most

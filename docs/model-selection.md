@@ -209,3 +209,26 @@ the Test misses. A change chosen to fix these development errors would
 be selected on errors that are not the ones that cost Test, so none was
 run. A split that holds out whole products, or a new batch of labeled
 lots, is needed before Center and Loc work can be selected honestly.
+
+## Drift check: latest Training lots held out
+
+Test's lots all number 40,328 or more, at the late end of Training's
+range, while the development split above already holds out products. As
+a check for drift over lot order, `make late` trains the frozen model on
+Training lots before 40,328 and scores every Training lot from 40,328 on
+(26,156 wafers, 98% 'none'; results/late/). Not a selection split.
+
+| | Center recall | Loc recall | 8-defect macro-F1 |
+|---|---|---|---|
+| Development split | 0.976 | 0.864 | 0.879 |
+| Latest Training lots | 0.953 (129 wafers) | 0.799 (438) | 0.721 |
+| Test | 0.66 | 0.57 | 0.668 |
+
+Center recall barely moves and Loc drops about 6 points, so lot order
+inside Training does not reproduce the Test misses. Macro-F1 falls mostly
+because the held-out lots have few wafers of each defect against many
+'none'. Taking 70% of the 'none' training wafers away should, if
+anything, raise defect recall, so it does not hide a drop. The Test gap
+looks specific to the Test partition (labeling or acquisition), which
+this data cannot test; a new batch of labeled lots remains the way to
+check it.

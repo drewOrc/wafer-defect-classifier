@@ -78,3 +78,14 @@ def test_final_test_scores_test_once_and_refuses_a_second_run(tmp_path):
     assert sum(map(sum, r["test"]["confusion"])) == int(arrays["is_test"].sum())
     with pytest.raises(SystemExit, match="once"):
         dev.final_test(cfg, 42)
+
+
+def test_late_split_holds_out_every_lot_from_the_cutoff_and_trains_only_on_earlier_lots():
+    nums = np.repeat(np.arange(dev.LATE_FROM - 30, dev.LATE_FROM + 10), 5)
+    lots = np.array([f"lot{n}" for n in nums])
+    y = np.tile([0, 1, 0, 5, 0], 40)
+    tr, va, held = dev.late_split(y, lots, 42)
+    assert set(nums[held]) == set(range(dev.LATE_FROM, dev.LATE_FROM + 10))
+    assert (nums[np.concatenate([tr, va])] < dev.LATE_FROM).all()
+    assert len(tr) + len(va) + len(held) == len(y)
+    assert not set(lots[tr]) & set(lots[va])

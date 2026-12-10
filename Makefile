@@ -1,4 +1,4 @@
-.PHONY: setup lint format test smoke inputs dev final-test pickle-globals prepare baselines train train-all spc shift intervention report
+.PHONY: setup lint format test smoke inputs dev late final-test pickle-globals prepare baselines train train-all spc shift intervention report
 
 CONFIG ?= configs/baseline.yaml
 SEED ?= 42
@@ -68,6 +68,12 @@ inputs:
 dev:
 	set -e; for s in $(SEEDS); do \
 		uv run python -m wm811k.dev --config $(CONFIG) --seed $$s --variant $(or $(VARIANT),baseline); \
+	done
+
+# drift check: frozen model trained on early Training lots, scored on Training lots from Test's range
+late:
+	set -e; for s in $(SEEDS); do \
+		uv run python -m wm811k.dev --config $(CONFIG) --seed $$s --variant $(or $(VARIANT),augment_inv_sqrt_residual_long) --split late; \
 	done
 
 # the one Test run of the model frozen on the development split; refuses to overwrite

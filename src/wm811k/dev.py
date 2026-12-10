@@ -21,6 +21,7 @@ from wm811k.train import fit, predict_with_none_prob, set_determinism, split_tra
 DEV_SPLITS = 5  # five folds of lot-proxy groups; each seed scores on its own fold
 DEV_FOLD = {42: 0, 43: 1, 44: 2}
 INNER_FRACTION = 0.1
+LATE_FROM = 40328  # first lot number in Test; Test lots are all later than most Training lots
 FALSE_ALARM_TOLERANCE = 0.02
 FOCUS = ("Center", "Loc", "Edge-Loc", "Scratch")
 TIE = 0.005
@@ -95,6 +96,17 @@ def dev_split(
     return rest[tr], rest[va], dev
 
 
+def late_split(
+    y: np.ndarray, lots: np.ndarray, seed: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Train, inner validation and a held-out set of every Training lot from LATE_FROM on:
+    a check for drift over lot order, not a selection split."""
+    late = np.array([int(lot[3:]) >= LATE_FROM for lot in lots])
+    rest, held = np.flatnonzero(~late), np.flatnonzero(late)
+    tr, va = split_train_val(y[rest], lots[rest], INNER_FRACTION, seed)
+    return rest[tr], rest[va], held
+
+
 def score(
     y: np.ndarray, pred: np.ndarray, p_none: np.ndarray, groups: np.ndarray
 ) -> dict[str, Any]:
@@ -116,13 +128,16 @@ def score(
     }
 
 
-def run(cfg: Config, seed: int, variant: str) -> dict[str, Any]:
+def run(cfg: Config, seed: int, variant: str, split: str = "dev") -> dict[str, Any]:
     v = VARIANTS[variant]
     set_determinism(seed, cfg.threads)
     d = training_only(load_arrays(cfg.arrays_path))
     x = d["X"] if v["inputs"] == "raw" else canonical_fail_maps(d["X"])
     y = d["y"]
-    tr, va, dev = dev_split(y, d["lots"], d["dies"], seed)
+    if split == "late":
+        tr, va, dev = late_split(y, d["lots"], seed)
+    else:
+        tr, va, dev = dev_split(y, d["lots"], d["dies"], seed)
     if "classical" in v:
         model = classical.classifier(v["classical"], seed)
         model.fit(classical.features(x[tr]), y[tr])
@@ -156,10 +171,10 @@ def run(cfg: Config, seed: int, variant: str) -> dict[str, Any]:
         "dev": score(y[dev], pred, p_none, groups),
     }
     # per-wafer predictions for error analysis; under data/ because they index the dataset
-    preds = cfg.arrays_path.parent / "dev_predictions" / f"{variant}_seed{seed}.npz"
+    preds = cfg.arrays_path.parent / f"{split}_predictions" / f"{variant}_seed{seed}.npz"
     preds.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(preds, index=dev, y=y[dev], pred=pred, p_none=p_none)
-    out = cfg.results_dir / "dev" / f"{variant}_seed{seed}.json"
+    out = cfg.results_dir / split / f"{variant}_seed{seed}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     return result
@@ -248,6 +263,7 @@ def main() -> None:
     ap.add_argument("--config", type=Path, required=True)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--variant", choices=list(VARIANTS), default=BASELINE)
+    ap.add_argument("--split", choices=["dev", "late"], default="dev")
     ap.add_argument("--final-test", action="store_true", help="the one Test run of FINAL")
     args = ap.parse_args()
     if args.final_test:
@@ -257,10 +273,11 @@ def main() -> None:
             f"'none' flagged at matched detection {t['none_flagged_matched']['all']:.4f}"
         )
         return
-    r = run(load_config(args.config), args.seed, args.variant)
+    r = run(load_config(args.config), args.seed, args.variant, args.split)
     d = r["dev"]
     print(
-        f"dev {args.variant} seed {args.seed}: macro-F1 (8) {d['macro_f1_8_defects']:.4f}, "
+        f"{args.split} {args.variant} seed {args.seed}: "
+        f"macro-F1 (8) {d['macro_f1_8_defects']:.4f}, "
         f"'none' flagged at matched detection {d['none_flagged_matched']['all']:.4f}, "
         f"focus recall {d['focus_recall']:.4f}"
     )

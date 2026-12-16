@@ -1,7 +1,7 @@
-"""Results blocks in README, docs/shift-analysis.md and docs/model-selection.md from
-results/*.json.
+"""Results blocks in README, docs/shift-analysis.md, docs/model-selection.md and
+docs/yield-loss.md from results/*.json.
 
-`--check` exits 1 when either file is stale."""
+`--check` exits 1 when any of them is stale."""
 
 from __future__ import annotations
 
@@ -386,6 +386,51 @@ def build_final(results: Path) -> str:
     return "\n".join(out)
 
 
+def build_yield_loss(results: Path) -> str:
+    y = json.loads((results / "yield_loss.json").read_text(encoding="utf-8"))
+    te, tr, boot = y["test"], y["training"], y["test_lot_bootstrap"]
+    out = [
+        f"{te['labeled_wafers']:,} labeled Test wafers; patterns are the dataset's labels, not "
+        "model predictions. Shares of wafers and fail dies are of all defect-labeled wafers; "
+        "shares of net excess are of those with a baseline.",
+        "",
+        "| Pattern | Wafers | Share of wafers | Fail dies per wafer | Die-weighted fail rate "
+        "| Share of fail dies | Share of net excess (95% interval) | Wafers with a baseline |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    ranked = sorted(te["patterns"].items(), key=lambda kv: -kv[1]["excess_share"])
+    for c, p in ranked:
+        low, high = boot["excess_share_95"][c]
+        out.append(
+            f"| {c} | {p['wafers']:,} | {p['wafer_share']:.1%} | {p['fail_dies_per_wafer']:,.0f} "
+            f"| {p['fail_rate']:.1%} | {p['fail_die_share']:.1%} | {p['excess_share']:.1%} "
+            f"({low:.1%} to {high:.1%}) | {p['baseline_coverage']:.0%} |"
+        )
+    covered = [p["baseline_coverage"] * p["wafers"] for p in tr["patterns"].values()]
+    filled = sorted(te["patterns"], key=lambda c: -te["patterns"][c]["excess_share_filled"])
+    least = min(te["patterns"], key=lambda c: te["patterns"][c]["baseline_coverage"])
+    out += [
+        "",
+        f"Intervals: {boot['reps']} bootstrap resamples of the {boot['lots']:,} Test lots, seed "
+        f"{boot['seed']}, baselines recomputed each time. {ranked[0][0]} ranks first in "
+        f"{boot['ranked_first'][ranked[0][0]]:.1%} of them.",
+        "",
+        f"{least} has the most wafers without a baseline, which the intervals do not reflect. "
+        "Giving every such wafer the overall 'none' fail rate moves it from "
+        f"{te['patterns'][least]['excess_share']:.1%} (rank "
+        f"{[c for c, _ in ranked].index(least) + 1}) to "
+        f"{te['patterns'][least]['excess_share_filled']:.1%} (rank {filled.index(least) + 1}); "
+        f"{filled[0]} is still first.",
+        "",
+        f"Wafers labeled 'none' hold {te['none_share_of_fail_dies']:.0%} of the fail dies on "
+        f"labeled Test wafers, at a fail rate of {te['none_fail_rate']:.1%}.",
+        "",
+        f"In Training only {sum(covered) / sum(p['wafers'] for p in tr['patterns'].values()):.0%} "
+        "of defect wafers have a baseline, so excess is not ranked there.",
+    ]
+    return "\n".join(out)
+
+
 def render(readme: str, block: str, begin: str = BEGIN, end: str = END) -> str:
     pattern = re.compile(re.escape(begin) + ".*?" + re.escape(end), re.S)
     if not pattern.search(readme):
@@ -399,6 +444,7 @@ def main() -> int:
     ap.add_argument("--readme", type=Path, default=Path("README.md"))
     ap.add_argument("--shift-doc", type=Path, default=Path("docs/shift-analysis.md"))
     ap.add_argument("--dev-doc", type=Path, default=Path("docs/model-selection.md"))
+    ap.add_argument("--yield-doc", type=Path, default=Path("docs/yield-loss.md"))
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
     readme = [(build(args.results), BEGIN, END)]
@@ -409,6 +455,8 @@ def main() -> int:
         targets.append((args.shift_doc, [(build_shift(args.results), BEGIN, END)]))
     if list((args.results / "dev").glob("*_seed*.json")):
         targets.append((args.dev_doc, [(build_dev(args.results), BEGIN, END)]))
+    if (args.results / "yield_loss.json").exists():
+        targets.append((args.yield_doc, [(build_yield_loss(args.results), BEGIN, END)]))
     stale = 0
     for path, blocks in targets:
         old = new = path.read_text(encoding="utf-8")

@@ -1,4 +1,4 @@
-.PHONY: setup lint format test smoke inputs dev late final-test pickle-globals prepare baselines train train-all spc shift intervention report
+.PHONY: setup lint format test smoke inputs dev late final-test pickle-globals prepare baselines train train-all spc yield-loss shift intervention report
 
 CONFIG ?= configs/baseline.yaml
 SEED ?= 42
@@ -44,6 +44,10 @@ train-all:
 
 spc:
 	uv run python -m wm811k.spc --config $(CONFIG)
+
+# Fail dies per pattern, observed and over the normal wafers of the same die-count proxy.
+yield-loss:
+	uv run python -m wm811k.yield_loss --config $(CONFIG)
 
 # Validation-to-test drop: class mix and unseen products (needs data/predictions from make train).
 shift:

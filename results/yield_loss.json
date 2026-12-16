@@ -1,0 +1,259 @@
+{
+  "min_baseline_none": 30,
+  "training": {
+    "labeled_wafers": 54355,
+    "none_share_of_fail_dies": 0.40403,
+    "none_fail_rate": 0.109689,
+    "patterns": {
+      "Center": {
+        "wafers": 3462,
+        "wafer_share": 0.196426,
+        "fail_dies": 633197,
+        "fail_die_share": 0.130113,
+        "fail_dies_per_wafer": 182.899191,
+        "fail_rate": 0.197235,
+        "baseline_coverage": 0.045061,
+        "excess_dies": 9877.773531,
+        "excess_share": 0.071818,
+        "excess_share_filled": 0.340524
+      },
+      "Donut": {
+        "wafers": 409,
+        "wafer_share": 0.023206,
+        "fail_dies": 184766,
+        "fail_die_share": 0.037967,
+        "fail_dies_per_wafer": 451.750611,
+        "fail_rate": 0.296209,
+        "baseline_coverage": 0.046455,
+        "excess_dies": 5999.249963,
+        "excess_share": 0.043618,
+        "excess_share_filled": 0.142859
+      },
+      "Edge-Loc": {
+        "wafers": 2417,
+        "wafer_share": 0.137135,
+        "fail_dies": 579471,
+        "fail_die_share": 0.119073,
+        "fail_dies_per_wafer": 239.748035,
+        "fail_rate": 0.16974,
+        "baseline_coverage": 0.202317,
+        "excess_dies": 39595.082302,
+        "excess_share": 0.287881,
+        "excess_share_filled": 0.243878
+      },
+      "Edge-Ring": {
+        "wafers": 8554,
+        "wafer_share": 0.485333,
+        "fail_dies": 2701543,
+        "fail_die_share": 0.555128,
+        "fail_dies_per_wafer": 315.822188,
+        "fail_rate": 0.112644,
+        "baseline_coverage": 0.008183,
+        "excess_dies": 4847.844137,
+        "excess_share": 0.035247,
+        "excess_share_filled": 0.086861
+      },
+      "Loc": {
+        "wafers": 1620,
+        "wafer_share": 0.091915,
+        "fail_dies": 269193,
+        "fail_die_share": 0.055315,
+        "fail_dies_per_wafer": 166.168519,
+        "fail_rate": 0.086841,
+        "baseline_coverage": 0.225309,
+        "excess_dies": 18065.848462,
+        "excess_share": 0.13135,
+        "excess_share_filled": -0.078442
+      },
+      "Near-full": {
+        "wafers": 54,
+        "wafer_share": 0.003064,
+        "fail_dies": 39431,
+        "fail_die_share": 0.008103,
+        "fail_dies_per_wafer": 730.203704,
+        "fail_rate": 0.88051,
+        "baseline_coverage": 0.925926,
+        "excess_dies": 28632.739864,
+        "excess_share": 0.208178,
+        "excess_share_filled": 0.039854
+      },
+      "Random": {
+        "wafers": 609,
+        "wafer_share": 0.034553,
+        "fail_dies": 373990,
+        "fail_die_share": 0.07685,
+        "fail_dies_per_wafer": 614.10509,
+        "fail_rate": 0.469168,
+        "baseline_coverage": 0.183908,
+        "excess_dies": 29833.453098,
+        "excess_share": 0.216908,
+        "excess_share_filled": 0.341436
+      },
+      "Scratch": {
+        "wafers": 500,
+        "wafer_share": 0.028369,
+        "fail_dies": 84928,
+        "fail_die_share": 0.017451,
+        "fail_dies_per_wafer": 169.856,
+        "fail_rate": 0.049657,
+        "baseline_coverage": 0.226,
+        "excess_dies": 687.84765,
+        "excess_share": 0.005001,
+        "excess_share_filled": -0.116971
+      }
+    }
+  },
+  "test": {
+    "labeled_wafers": 118595,
+    "none_share_of_fail_dies": 0.875817,
+    "none_fail_rate": 0.08397,
+    "patterns": {
+      "Center": {
+        "wafers": 832,
+        "wafer_share": 0.105397,
+        "fail_dies": 99001,
+        "fail_die_share": 0.078621,
+        "fail_dies_per_wafer": 118.991587,
+        "fail_rate": 0.127397,
+        "baseline_coverage": 0.995192,
+        "excess_dies": 21943.595106,
+        "excess_share": 0.046997,
+        "excess_share_filled": 0.044498
+      },
+      "Donut": {
+        "wafers": 146,
+        "wafer_share": 0.018495,
+        "fail_dies": 35431,
+        "fail_die_share": 0.028137,
+        "fail_dies_per_wafer": 242.678082,
+        "fail_rate": 0.251743,
+        "baseline_coverage": 0.972603,
+        "excess_dies": 20041.072534,
+        "excess_share": 0.042922,
+        "excess_share_filled": 0.041379
+      },
+      "Edge-Loc": {
+        "wafers": 2772,
+        "wafer_share": 0.351153,
+        "fail_dies": 391436,
+        "fail_die_share": 0.310855,
+        "fail_dies_per_wafer": 141.210678,
+        "fail_rate": 0.146978,
+        "baseline_coverage": 0.996392,
+        "excess_dies": 145327.748288,
+        "excess_share": 0.311249,
+        "excess_share_filled": 0.28884
+      },
+      "Edge-Ring": {
+        "wafers": 1126,
+        "wafer_share": 0.14264,
+        "fail_dies": 232651,
+        "fail_die_share": 0.184757,
+        "fail_dies_per_wafer": 206.617229,
+        "fail_rate": 0.194607,
+        "baseline_coverage": 0.777087,
+        "excess_dies": 39038.66242,
+        "excess_share": 0.083609,
+        "excess_share_filled": 0.14459
+      },
+      "Loc": {
+        "wafers": 1973,
+        "wafer_share": 0.249937,
+        "fail_dies": 261463,
+        "fail_die_share": 0.207638,
+        "fail_dies_per_wafer": 132.520527,
+        "fail_rate": 0.149035,
+        "baseline_coverage": 0.992904,
+        "excess_dies": 90742.785013,
+        "excess_share": 0.194344,
+        "excess_share_filled": 0.180872
+      },
+      "Near-full": {
+        "wafers": 95,
+        "wafer_share": 0.012034,
+        "fail_dies": 67818,
+        "fail_die_share": 0.053857,
+        "fail_dies_per_wafer": 713.873684,
+        "fail_rate": 0.873774,
+        "baseline_coverage": 0.978947,
+        "excess_dies": 58194.503477,
+        "excess_share": 0.124635,
+        "excess_share_filled": 0.118484
+      },
+      "Random": {
+        "wafers": 257,
+        "wafer_share": 0.032556,
+        "fail_dies": 101965,
+        "fail_die_share": 0.080974,
+        "fail_dies_per_wafer": 396.750973,
+        "fail_rate": 0.4348,
+        "baseline_coverage": 1.0,
+        "excess_dies": 77512.160915,
+        "excess_share": 0.166008,
+        "excess_share_filled": 0.153301
+      },
+      "Scratch": {
+        "wafers": 693,
+        "wafer_share": 0.087788,
+        "fail_dies": 69460,
+        "fail_die_share": 0.055161,
+        "fail_dies_per_wafer": 100.23088,
+        "fail_rate": 0.100939,
+        "baseline_coverage": 0.995671,
+        "excess_dies": 14117.826036,
+        "excess_share": 0.030236,
+        "excess_share_filled": 0.028035
+      }
+    }
+  },
+  "test_lot_bootstrap": {
+    "unit": "lot",
+    "lots": 4953,
+    "reps": 500,
+    "seed": 42,
+    "excess_share_95": {
+      "Center": [
+        0.038677,
+        0.057367
+      ],
+      "Donut": [
+        0.033063,
+        0.053518
+      ],
+      "Edge-Loc": [
+        0.279761,
+        0.345669
+      ],
+      "Edge-Ring": [
+        0.063703,
+        0.106092
+      ],
+      "Loc": [
+        0.172737,
+        0.216274
+      ],
+      "Near-full": [
+        0.099604,
+        0.150069
+      ],
+      "Random": [
+        0.128514,
+        0.210858
+      ],
+      "Scratch": [
+        0.025738,
+        0.035168
+      ]
+    },
+    "ranked_first": {
+      "Center": 0.0,
+      "Donut": 0.0,
+      "Edge-Loc": 1.0,
+      "Edge-Ring": 0.0,
+      "Loc": 0.0,
+      "Near-full": 0.0,
+      "Random": 0.0,
+      "Scratch": 0.0
+    }
+  }
+}

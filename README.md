@@ -1,4 +1,33 @@
-# wafer-defect-classifier
+# Semiconductor yield analysis and wafer defect classification
+
+## Engineering summary
+
+Three questions a product or yield engineer would ask, answered on WM-811K:
+
+- **Which failure pattern costs the most dies?** Edge-Loc, with 31% of the
+  net excess fail dies on patterned Test wafers. Random and Near-full are
+  only 4.5% of those wafers but 29% of the net excess
+  ([yield loss by pattern](docs/yield-loss.md)).
+- **Which products get the most false alarms?** Those seen in training only
+  as defect wafers: 4.5% of their `none` wafers are flagged, against 1.9%
+  for products never seen and 0.5% for well-covered ones. Overall, false
+  alarms fell from 22.7% to 2.7% at the same 80% defect detection rate.
+- **Which lots are unusual?** Across 46,293 lots, a plain p-chart flags
+  96.6%, too many to act on. A Laney p' chart, which allows for normal
+  lot-to-lot variation, flags 5.1%.
+
+**Before deployment:** check `none`-wafer coverage in training and the
+false-alarm rate for each product group.
+
+<a href="docs/yield-loss.md"><img src="results/figures/yield_loss_pareto.png" width="720" alt="Pareto charts of observed and net excess fail dies by pattern on labeled Test wafers; Edge-Loc is first on both"></a>
+
+Among labeled Test wafers, 88% of all failed dies occur on wafers labeled
+`none` (no recognized spatial defect pattern). The Pareto covers only the
+labeled Test wafers with a pattern; `none` and unlabeled wafers are left out
+of it. Products are approximated by die count, and these are associations,
+not proven causes.
+
+## About the project
 
 This project started as a classifier benchmark and became an investigation
 into why good validation scores can fail on production-like data. It
@@ -181,6 +210,7 @@ make prepare     # checks the file's SHA-256 and counts, writes data/wm811k_64.n
 make train-all   # baselines and CNN, 2 settings x 3 seeds; about 45 min on a 10-core CPU
 make inputs      # CNN on the fail-die inputs, 2 inputs x 3 seeds; about 45 min
 make spc
+make yield-loss
 make report      # regenerates the results block above
 ```
 

@@ -140,3 +140,8 @@ fail dies, over all wafers (labels not needed).
   range of the lot z-scores divided by 1.128.
 
 How to read these charts on this data: [spc-limitations.md](spc-limitations.md).
+
+## Yield loss
+
+Observed and excess fail dies per labeled pattern: definitions, result and
+limits are in [yield-loss.md](yield-loss.md).

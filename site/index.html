@@ -52,6 +52,14 @@
   svg text { fill: var(--muted); font-size: 11px; font-family: inherit; }
   svg circle { fill: var(--purple); fill-opacity: .45; stroke: var(--purple); stroke-width: 1; }
   svg circle:hover, svg circle:focus { fill-opacity: .9; stroke: var(--strong); outline: none; }
+  #pareto { max-width: 760px; min-height: 380px; }
+  #pareto svg text { font-size: 12px; }
+  #pareto .name, #pareto .value { fill: var(--fg); }
+  #pareto rect.bar { fill: var(--blue); }
+  #pareto rect.hit { fill: transparent; outline: none; }
+  #pareto g:hover rect.bar, #pareto g:focus-within rect.bar { fill: #5b9cf6; }
+  .readout .dot.blue { background: var(--blue); }
+  .readout b.blue { color: var(--strong); }
   .caption { font-size: 13px; color: var(--muted); }
   ul { padding-left: 1.2em; }
   li { margin: 8px 0; }
@@ -69,18 +77,20 @@
   <p class="lede">This started as a defect-pattern classifier benchmark on WM-811K wafer maps
   and became an investigation into why the model's false alarms depend on which product a
   normal wafer belongs to. The final model was chosen on a development split built from
-  Training and then scored on test once.</p>
+  Training and then scored on test once. A last step asks what a yield engineer would:
+  <a href="#yield">which pattern costs the most dies</a>.</p>
 
   <div class="cards">
     <div class="card"><span class="label">Final test macro-F1, 8 defect classes</span><b class="up">0.668</b><span class="sub">from 0.436 for the earlier pick; scored once</span></div>
     <div class="card"><span class="label">Normal wafers falsely flagged</span><b class="up">2.7%</b><span class="sub">at 80% defect detection; from 22.7%</span></div>
     <div class="card"><span class="label">Scratch F1</span><b class="up">0.54</b><span class="sub">from 0.00: the earlier pick found almost none</span></div>
     <div class="card"><span class="label">Development split → test</span><b class="down">0.879 → 0.668</b><span class="sub">the shift is smaller, not gone</span></div>
+    <div class="card"><span class="label">Costliest pattern</span><b>Edge-Loc</b><span class="sub">31% of net excess fail dies on patterned test wafers</span></div>
   </div>
 
   <nav class="tabs" aria-label="Sections">
     <a href="#problem">Problem</a><a href="#finding">Finding</a><a href="#checks">Checks</a>
-    <a href="#intervention">Intervention</a><a href="#input">Removing the outline</a><a href="#final">Final model</a><a href="#practice">In practice</a><a href="#limits">Limits</a>
+    <a href="#intervention">Intervention</a><a href="#input">Removing the outline</a><a href="#final">Final model</a><a href="#yield">Yield loss</a><a href="#practice">In practice</a><a href="#limits">Limits</a>
   </nav>
 
   <section id="problem">
@@ -94,6 +104,8 @@
     baselines, so it learned something, and validation already holds out whole lots, so the
     usual leak is not the explanation. On test, many normal wafers are flagged as defects,
     and most real Center, Loc and Scratch wafers are missed.</p>
+    <p class="caption">On this page a "normal" wafer is one labeled <code>none</code>: no recognized
+    spatial pattern. It can still have fail dies.</p>
   </section>
 
   <section id="finding">
@@ -181,6 +193,35 @@
     and product coverage still shows in the false alarms.</p>
   </section>
 
+  <section id="yield">
+    <h2>Which pattern to work on first</h2>
+    <p>The classifier names a wafer's pattern. Deciding what to fix also needs the cost of each
+    pattern in dies. This ranking uses the dataset's own labels on labeled test wafers, not the
+    model's predictions. Net excess is a pattern's fail dies beyond what normal wafers with the
+    same die count would have.</p>
+    <div class="cards">
+      <div class="card"><span class="label">Edge-Loc, share of net excess</span><b>31.1%</b><span class="sub">95% interval 28.0 to 34.6%; first in all 500 resamples of the test lots</span></div>
+      <div class="card"><span class="label">Random and Near-full</span><b>4.5% → 29%</b><span class="sub">share of patterned wafers → share of net excess</span></div>
+      <div class="card"><span class="label">Outside this ranking</span><b>88%</b><span class="sub">of fail dies on labeled test wafers are on normal wafers</span></div>
+    </div>
+    <div class="chart-box">
+      <div class="readout" id="pareto-readout" aria-live="polite"><span class="dot blue"></span>Hover a bar: one pattern</div>
+      <div id="pareto"><img class="fallback" src="pareto.png" alt="Two Pareto charts, observed and net excess fail dies by pattern on labeled test wafers. Edge-Loc is first on both."></div>
+    </div>
+    <p class="caption">Bars: share of net excess fail dies, with 95% intervals from redrawing whole
+    lots. Line: cumulative share. All numbers:
+    <a href="https://github.com/drewOrc/wafer-defect-classifier/blob/main/docs/yield-loss.md">yield loss by pattern</a>.</p>
+    <ul>
+      <li><strong>Start with Edge-Loc.</strong> It costs the most because it is common, not because
+      its wafers are the worst, so a small improvement applies to many wafers.</li>
+      <li><strong>Catch Random and Near-full early.</strong> They are rare, but a Near-full wafer
+      loses 87% of its dies and a Random one 43%.</li>
+      <li><strong>Do not rank Edge-Ring on this data.</strong> 22% of its wafers have no comparable
+      normal wafer. It is fifth at 8.4% without them, and fourth at 14.5% if they are given the
+      average rate.</li>
+    </ul>
+  </section>
+
   <section id="practice">
     <h2>In practice</h2>
     <p class="callout">Before deploying a wafer-map classifier, do not stop at overall F1.
@@ -200,6 +241,9 @@
       looking at test, and test was scored for it once per seed.</li>
       <li>Holding out the latest training lots still does not reproduce the test gap for Center
       and Loc, so the cause of that gap is not yet known.</li>
+      <li>The yield-loss ranking is an association on labeled test wafers, not loss proven to be
+      caused by a pattern. Unlabeled wafers are not in it, and apart from Edge-Loc in first place,
+      several neighbouring ranks have overlapping intervals.</li>
       <li>WM-811K has no reliable time order, so the lot-level p-chart analysis in the repo is
       exploratory, not real-time production SPC.</li>
     </ul>
@@ -216,6 +260,13 @@
   </footer>
 </main>
 <script>
+const svgEl = (tag, attrs, text) => {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  return e;
+};
+
 // Draws the coverage plot from shift.json; the PNG above stays if the fetch fails.
 (async () => {
   let p;
@@ -227,13 +278,7 @@
   const xmax = 1 + Math.log10(Math.max(...p.training_none));
   const xs = v => L + (v === 0 ? 0 : 1 + Math.log10(v)) / (xmax + 0.15) * (W - L - R);
   const ys = v => T + (1 - v) * (H - T - B);
-  const ns = "http://www.w3.org/2000/svg";
-  const el = (tag, attrs, text) => {
-    const e = document.createElementNS(ns, tag);
-    for (const k in attrs) e.setAttribute(k, attrs[k]);
-    if (text != null) e.textContent = text;
-    return e;
-  };
+  const el = svgEl;
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img",
     "aria-label": "Share of normal test wafers flagged, per die-count product proxy, against its normal wafers in Training" });
   for (const v of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
@@ -258,6 +303,57 @@
     svg.append(c);
   }
   document.getElementById("chart").replaceChildren(svg);
+})();
+
+// Draws the Pareto from yield_loss.json at the box's own width, so labels stay readable on a
+// phone; the PNG stays if the fetch fails.
+(async () => {
+  let rows;
+  try {
+    const d = await (await fetch("yield_loss.json")).json();
+    const ci = d.test_lot_bootstrap.excess_share_95;
+    rows = Object.entries(d.test.patterns).map(([name, p]) => ({ name, ...p, ci: ci[name] }))
+      .sort((a, b) => b.excess_share - a.excess_share);
+  } catch (e) { return; }
+  const box = document.getElementById("pareto"), readout = document.getElementById("pareto-readout");
+  const pct = v => `${(v * 100).toFixed(1)}%`;
+  const draw = () => {
+    const W = box.clientWidth, H = 380, L = 28, R = 44, T = 16, B = 64;
+    const step = (W - L - R) / rows.length, bar = Math.min(48, step * 0.6);
+    const xs = i => L + step * (i + 0.5), ys = v => T + (1 - v) * (H - T - B);
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "group",
+      "aria-label": "Pareto chart: share of net excess fail dies by pattern, with cumulative share" });
+    for (const v of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
+      svg.append(svgEl("line", { x1: L, x2: W - R, y1: ys(v), y2: ys(v), stroke: "#1e222d", "stroke-dasharray": "3 4" }));
+      svg.append(svgEl("text", { x: W - R + 8, y: ys(v) + 4 }, `${v * 100}%`));
+    }
+    let sum = 0;
+    const line = rows.map((r, i) => [xs(i), ys(sum += r.excess_share)]);
+    // the first cumulative point is the first bar, so the line starts at the second
+    svg.append(svgEl("polyline", { points: line.slice(1).join(" "), fill: "none", stroke: "#868993", "stroke-width": 2 }));
+    rows.forEach((r, i) => {
+      const x = xs(i), y = ys(r.excess_share), [lo, hi] = r.ci.map(ys);
+      const msg = `${r.name}: ${pct(r.excess_share)} of net excess (${pct(r.ci[0])} to ${pct(r.ci[1])}), ` +
+        `${pct(r.wafer_share)} of patterned wafers, ${Math.round(r.fail_dies_per_wafer)} fail dies per wafer`;
+      const g = svgEl("g", {});
+      g.append(svgEl("rect", { class: "bar", x: x - bar / 2, y, width: bar, height: ys(0) - y }));
+      g.append(svgEl("path", { d: `M${x} ${lo}V${hi}M${x - 4} ${lo}h8M${x - 4} ${hi}h8`, stroke: "#f0f3fa", "stroke-width": 1.5 }));
+      g.append(svgEl("text", { class: "value", x, y: hi - 6, "text-anchor": "middle" }, `${Math.round(r.excess_share * 100)}%`));
+      g.append(svgEl("text", { class: "name", x: x + 4, y: H - B + 18, "text-anchor": "end",
+        transform: `rotate(-40 ${x + 4} ${H - B + 18})` }, r.name));
+      const hit = svgEl("rect", { class: "hit", x: x - step / 2, y: T, width: step, height: H - T,
+        tabindex: 0, role: "img", "aria-label": msg });
+      const show = () => { readout.innerHTML = '<span class="dot blue"></span><b class="blue"></b>'; readout.querySelector("b").textContent = msg; };
+      hit.addEventListener("mouseenter", show);
+      hit.addEventListener("focus", show);
+      hit.addEventListener("click", show);
+      g.append(hit);
+      svg.append(g);
+    });
+    box.replaceChildren(svg);
+  };
+  let width = 0;
+  new ResizeObserver(() => { if (box.clientWidth !== width) { width = box.clientWidth; draw(); } }).observe(box);
 })();
 </script>
 </body>

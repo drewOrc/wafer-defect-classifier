@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 from statistics import mean
 
@@ -51,3 +52,43 @@ def test_case_study_numbers_match_committed_results():
     ]
     for text in expected:
         assert text in page, text
+
+
+def test_case_study_yield_loss_matches_committed_results():
+    page = " ".join((ROOT / "site" / "index.html").read_text(encoding="utf-8").split())
+    result = json.loads((RESULTS / "yield_loss.json").read_text(encoding="utf-8"))
+    patterns, boot = result["test"]["patterns"], result["test_lot_bootstrap"]
+    top, ring = patterns["Edge-Loc"], patterns["Edge-Ring"]
+    low, high = (100 * v for v in boot["excess_share_95"]["Edge-Loc"])
+    rare = [patterns[c] for c in ("Random", "Near-full")]
+
+    def rank(key: str) -> int:
+        return sorted(patterns, key=lambda c: -patterns[c][key]).index("Edge-Ring") + 1
+
+    assert max(patterns, key=lambda c: patterns[c]["excess_share"]) == "Edge-Loc"
+    assert boot["ranked_first"]["Edge-Loc"] == 1
+    assert (rank("excess_share"), rank("excess_share_filled")) == (5, 4)
+    for text in (
+        f'<b>Edge-Loc</b><span class="sub">{top["excess_share"]:.0%} of net excess',
+        f'<b>{top["excess_share"]:.1%}</b><span class="sub">95% interval '
+        f"{low:.1f} to {high:.1f}%; first in all {boot['reps']} resamples",
+        f"<b>{sum(p['wafer_share'] for p in rare):.1%} → "
+        f"{sum(p['excess_share'] for p in rare):.0%}</b>",
+        f"<b>{result['test']['none_share_of_fail_dies']:.0%}</b>",
+        f"a Near-full wafer loses {patterns['Near-full']['fail_rate']:.0%} of its dies "
+        f"and a Random one {patterns['Random']['fail_rate']:.0%}",
+        f"{1 - ring['baseline_coverage']:.0%} of its wafers have no comparable",
+        f"fifth at {ring['excess_share']:.1%} without them, and fourth at "
+        f"{ring['excess_share_filled']:.1%}",
+    ):
+        assert text in page, text
+
+
+def test_every_file_the_page_loads_is_deployed():
+    page = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+    workflow = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    copies = dict(re.findall(r"cp (\S+) _site/(\S+)", workflow))
+    loaded = set(re.findall(r'fetch\("([^"]+)"\)', page)) | set(re.findall(r'src="([^"]+)"', page))
+    assert loaded == set(copies.values())
+    for source in copies:
+        assert (ROOT / source).exists() and f"- {source}" in workflow  # a change redeploys

@@ -7,6 +7,8 @@ on:
       - site/**
       - results/figures/none_coverage_vs_false_alarm.png
       - results/shift.json
+      - results/figures/yield_loss_pareto.png
+      - results/yield_loss.json
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -30,12 +32,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Assemble the case-study page and its figure
+      - name: Assemble the case-study page, its figures and data
         run: |
           mkdir -p _site
           cp site/index.html _site/
           cp results/figures/none_coverage_vs_false_alarm.png _site/coverage.png
           cp results/shift.json _site/shift.json
+          cp results/figures/yield_loss_pareto.png _site/pareto.png
+          cp results/yield_loss.json _site/yield_loss.json
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 

@@ -59,6 +59,6 @@ A pattern call narrows the search; the cause comes from data WM-811K does
 not have. For a lot flagged with a pattern, the next step is to look up which
 tools and chambers its wafers passed through at the candidate steps and
 whether other lots sharing that tool show the same pattern. With this
-model, that is only worth starting from classes it finds reliably: test F1
-is above 0.6 only for Near-full, Random and Edge-Ring, and Center and
-Scratch are almost never found (README, per-class table).
+model, that is only worth starting from the classes it finds best: the final
+model's test F1 is above 0.6 for Donut, Edge-Loc, Edge-Ring, Near-full and
+Random, and below it for Center, Loc and Scratch (README, final model table).

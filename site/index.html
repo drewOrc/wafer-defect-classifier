@@ -49,17 +49,19 @@
   .readout .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--purple); margin-right: 6px; }
   .readout b { color: var(--purple); font-weight: 500; }
   svg { width: 100%; height: auto; display: block; }
-  svg text { fill: var(--muted); font-size: 11px; font-family: inherit; }
-  svg circle { fill: var(--purple); fill-opacity: .45; stroke: var(--purple); stroke-width: 1; }
-  svg circle:hover, svg circle:focus { fill-opacity: .9; stroke: var(--strong); outline: none; }
+  svg text { fill: var(--muted); font-size: 12px; font-family: inherit; }
+  svg circle { fill: var(--purple); fill-opacity: .45; stroke: var(--purple); stroke-width: 1; outline: none; }
+  svg circle.on { fill-opacity: .9; stroke: var(--strong); }  /* also shows keyboard focus */
   #pareto { max-width: 760px; min-height: 380px; }
-  #pareto svg text { font-size: 12px; }
   #pareto .name, #pareto .value { fill: var(--fg); }
   #pareto rect.bar { fill: var(--blue); }
   #pareto rect.hit { fill: transparent; outline: none; }
   #pareto g:hover rect.bar, #pareto g:focus-within rect.bar { fill: #5b9cf6; }
   .readout .dot.blue { background: var(--blue); }
   .readout b.blue { color: var(--strong); }
+  #chart { min-height: 360px; }
+  /* room for the longest message, so a tap does not push the plot down */
+  @media (max-width: 600px) { #readout { display: block; min-height: 70px; } }
   .caption { font-size: 13px; color: var(--muted); }
   ul { padding-left: 1.2em; }
   li { margin: 8px 0; }
@@ -114,7 +116,7 @@
     one product (a die-count product proxy). Grouping test errors that way shows where the
     false alarms come from.</p>
     <div class="chart-box">
-      <div class="readout" id="readout" aria-live="polite"><span class="dot"></span>Hover a point: one die-count product proxy</div>
+      <div class="readout" id="readout" aria-live="polite"><span class="dot"></span>Hover or tap a point: one die-count product proxy</div>
       <div id="chart"><img class="fallback" src="coverage.png" alt="Scatter plot: one point per die-count product proxy, normal wafers in Training against the share of its normal test wafers flagged as a defect."></div>
     </div>
     <p class="caption">One point per die-count product proxy with at least 30 normal test
@@ -205,7 +207,7 @@
       <div class="card"><span class="label">Outside this ranking</span><b>88%</b><span class="sub">of fail dies on labeled test wafers are on normal wafers</span></div>
     </div>
     <div class="chart-box">
-      <div class="readout" id="pareto-readout" aria-live="polite"><span class="dot blue"></span>Hover a bar: one pattern</div>
+      <div class="readout" id="pareto-readout" aria-live="polite"><span class="dot blue"></span>Hover or tap a bar: one pattern</div>
       <div id="pareto"><img class="fallback" src="pareto.png" alt="Two Pareto charts, observed and net excess fail dies by pattern on labeled test wafers. Edge-Loc is first on both."></div>
     </div>
     <p class="caption">Bars: share of net excess fail dies, with 95% intervals from redrawing whole
@@ -267,6 +269,14 @@ const svgEl = (tag, attrs, text) => {
   return e;
 };
 
+// Draws at the box's own width, so labels stay readable on a phone, and again when it changes.
+const drawAtWidth = (box, draw) => {
+  let width = 0;
+  new ResizeObserver(() => {
+    if (box.clientWidth !== width) { width = box.clientWidth; box.replaceChildren(draw(width)); }
+  }).observe(box);
+};
+
 // Draws the coverage plot from shift.json; the PNG above stays if the fetch fails.
 (async () => {
   let p;
@@ -274,39 +284,68 @@ const svgEl = (tag, attrs, text) => {
     const r = await fetch("shift.json");
     p = (await r.json()).none_coverage_points;
   } catch (e) { return; }
-  const W = 1000, H = 420, L = 36, R = 64, T = 24, B = 44;
-  const xmax = 1 + Math.log10(Math.max(...p.training_none));
-  const xs = v => L + (v === 0 ? 0 : 1 + Math.log10(v)) / (xmax + 0.15) * (W - L - R);
-  const ys = v => T + (1 - v) * (H - T - B);
-  const el = svgEl;
-  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img",
-    "aria-label": "Share of normal test wafers flagged, per die-count product proxy, against its normal wafers in Training" });
-  for (const v of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
-    svg.append(el("line", { x1: L, x2: W - R, y1: ys(v), y2: ys(v), stroke: "#1e222d", "stroke-dasharray": "3 4" }));
-    svg.append(el("text", { x: W - R + 8, y: ys(v) + 4 }, `${Math.round(v * 100)}%`));
-  }
-  for (const v of [0, 1, 10, 100, 1000, 10000]) {
-    svg.append(el("text", { x: xs(v), y: H - B + 18, "text-anchor": "middle" }, v.toLocaleString("en-US")));
-  }
-  svg.append(el("text", { x: L - 20, y: H - 6 }, "Normal wafers of this proxy in Training (0, then log scale) →"));
   const readout = document.getElementById("readout");
   const order = p.test_none.map((n, i) => i).sort((a, b) => p.test_none[b] - p.test_none[a]);
-  for (const i of order) {
-    const msg = `${p.dies[i].toLocaleString("en-US")} dies: ${p.training_none[i].toLocaleString("en-US")} normal in Training, ` +
-      `${Math.round(p.false_alarm[i] * 100)}% of ${p.test_none[i].toLocaleString("en-US")} normal test wafers flagged`;
-    const c = el("circle", { cx: xs(p.training_none[i]), cy: ys(p.false_alarm[i]),
-      r: Math.max(3, Math.sqrt(p.test_none[i]) / 5), tabindex: 0 });
-    c.append(el("title", {}, msg));
-    const show = () => { readout.innerHTML = '<span class="dot"></span>Proxy <b></b>'; readout.querySelector("b").textContent = msg; };
-    c.addEventListener("mouseenter", show);
-    c.addEventListener("focus", show);
-    svg.append(c);
-  }
-  document.getElementById("chart").replaceChildren(svg);
+  const maxNone = Math.max(...p.training_none);
+  drawAtWidth(document.getElementById("chart"), W => {
+    const narrow = W < 600, H = Math.max(360, Math.min(457, W * 0.42)), L = narrow ? 18 : 39, R = 44, T = 24, B = 64;
+    const xs = v => L + (v === 0 ? 0 : 1 + Math.log10(v)) / (1.15 + Math.log10(maxNone)) * (W - L - R);
+    const ys = v => T + (1 - v) * (H - T - B);
+    const size = Math.max(0.6, W / 1000);  // of the points, so they do not swamp a narrow plot
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "group",
+      "aria-label": "Share of normal test wafers flagged, per die-count product proxy, against its normal wafers in Training" });
+    for (const v of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
+      svg.append(svgEl("line", { x1: L, x2: W - R, y1: ys(v), y2: ys(v), stroke: "#1e222d", "stroke-dasharray": "3 4" }));
+      svg.append(svgEl("text", { x: W - R + 8, y: ys(v) + 4 }, `${Math.round(v * 100)}%`));
+    }
+    for (const v of [0, 1, 10, 100, 1000, 10000]) {
+      svg.append(svgEl("text", { x: xs(v), y: H - B + 36, "text-anchor": "middle" }, v.toLocaleString("en-US")));
+    }
+    svg.append(svgEl("text", { x: narrow ? 0 : L - 20, y: H - 6 }, narrow
+      ? "Normal wafers in Training (0, then log scale) →"
+      : "Normal wafers of this proxy in Training (0, then log scale) →"));
+    const points = order.map(i => {
+      const x = xs(p.training_none[i]), y = ys(p.false_alarm[i]);
+      const r = Math.max(3, Math.sqrt(p.test_none[i]) / 5 * size);
+      const msg = `${p.dies[i].toLocaleString("en-US")} dies: ${p.training_none[i].toLocaleString("en-US")} normal in Training, ` +
+        `${Math.round(p.false_alarm[i] * 100)}% of ${p.test_none[i].toLocaleString("en-US")} normal test wafers flagged`;
+      const c = svgEl("circle", { cx: x, cy: y, r, tabindex: 0, role: "img", "aria-label": msg });
+      const point = { x, y, r, msg, c };
+      c.addEventListener("focus", () => { if (c.matches(":focus-visible")) show(point); });
+      svg.append(c);
+      return point;
+    });
+    const show = (point, note = "") => {
+      for (const q of points) q.c.classList.toggle("on", q === point);
+      readout.innerHTML = '<span class="dot"></span>Proxy <b></b><span></span>';
+      readout.querySelector("b").textContent = point.msg;
+      readout.lastChild.textContent = note;
+    };
+    const near = e => {
+      const m = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+      const far = q => Math.hypot(q.x - m.x, q.y - m.y);
+      return points.filter(q => far(q) <= Math.max(q.r, 14)).sort((a, b) => far(a) - far(b));
+    };
+    // many proxies share a spot, so pressing the same place again steps through them
+    let stack = [], at = 0, spot = [-99, -99];
+    const sameSpot = e => stack.length && Math.hypot(e.clientX - spot[0], e.clientY - spot[1]) < 10;
+    svg.addEventListener("pointermove", e => {
+      const [q] = e.pointerType === "mouse" && !sameSpot(e) ? near(e) : [];
+      if (q && !q.c.classList.contains("on")) show(q);
+    });
+    svg.addEventListener("click", e => {
+      if (sameSpot(e)) {
+        at = (at + 1) % stack.length;
+      } else {
+        [stack, at, spot] = [near(e), 0, [e.clientX, e.clientY]];
+      }
+      if (stack.length) show(stack[at], stack.length > 1 ? ` (${at + 1} of ${stack.length}, tap for next)` : "");
+    });
+    return svg;
+  });
 })();
 
-// Draws the Pareto from yield_loss.json at the box's own width, so labels stay readable on a
-// phone; the PNG stays if the fetch fails.
+// Draws the Pareto from yield_loss.json; the PNG stays if the fetch fails.
 (async () => {
   let rows;
   try {
@@ -315,10 +354,10 @@ const svgEl = (tag, attrs, text) => {
     rows = Object.entries(d.test.patterns).map(([name, p]) => ({ name, ...p, ci: ci[name] }))
       .sort((a, b) => b.excess_share - a.excess_share);
   } catch (e) { return; }
-  const box = document.getElementById("pareto"), readout = document.getElementById("pareto-readout");
+  const readout = document.getElementById("pareto-readout");
   const pct = v => `${(v * 100).toFixed(1)}%`;
-  const draw = () => {
-    const W = box.clientWidth, H = 380, L = 28, R = 44, T = 16, B = 64;
+  drawAtWidth(document.getElementById("pareto"), W => {
+    const H = 380, L = 28, R = 44, T = 16, B = 64;
     const step = (W - L - R) / rows.length, bar = Math.min(48, step * 0.6);
     const xs = i => L + step * (i + 0.5), ys = v => T + (1 - v) * (H - T - B);
     const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "group",
@@ -350,10 +389,8 @@ const svgEl = (tag, attrs, text) => {
       g.append(hit);
       svg.append(g);
     });
-    box.replaceChildren(svg);
-  };
-  let width = 0;
-  new ResizeObserver(() => { if (box.clientWidth !== width) { width = box.clientWidth; draw(); } }).observe(box);
+    return svg;
+  });
 })();
 </script>
 </body>

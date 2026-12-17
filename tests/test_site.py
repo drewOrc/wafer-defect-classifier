@@ -92,3 +92,13 @@ def test_every_file_the_page_loads_is_deployed():
     assert loaded == set(copies.values())
     for source in copies:
         assert (ROOT / source).exists() and f"- {source}" in workflow  # a change redeploys
+
+
+def test_charts_are_drawn_at_the_width_of_their_box_with_readable_text():
+    # a fixed drawing width scaled down to a phone left the scatter plot's labels at 4 px
+    page = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+    drawn = re.findall(r'drawAtWidth\(document\.getElementById\("(\w+)"\), W =>', page)
+    assert drawn == ["chart", "pareto"]
+    assert re.findall(r"viewBox: `([^`]+)`", page) == ["0 0 ${W} ${H}"] * len(drawn)
+    sizes = re.findall(r"svg[^{}]* text \{[^}]*font-size: (\d+)px", page)
+    assert sizes and min(map(int, sizes)) >= 11

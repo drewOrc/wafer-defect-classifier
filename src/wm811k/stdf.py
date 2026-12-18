@@ -107,6 +107,12 @@ class _Fields:
         self.at += n
         return self.data[self.at - n : self.at].decode("latin-1")  # STDF text is 8-bit ASCII
 
+    def rest(self, strings: int) -> None:
+        """Check the trailing variable-length fields (Cn, Bn: a length byte, then the bytes)
+        that are present, so one cut midway raises; leaving them all out is allowed."""
+        for _ in range(strings):
+            self.cn()
+
 
 _REQUIRED = object()
 
@@ -151,6 +157,7 @@ def parse(data: bytes) -> Stdf:
             soft, x, y = f.u2(MISSING_U2), f.i2(MISSING_I2), f.i2(MISSING_I2)
             f.u4(0)  # TEST_T
             part_id = f.cn()
+            f.rest(2)  # PART_TXT, PART_FIX
             out.parts.append(
                 Part(
                     index=len(out.parts),
@@ -181,6 +188,7 @@ def parse(data: bytes) -> Stdf:
             counts = [_opt(f.u4(MISSING_U4), MISSING_U4) for _ in range(4)]
             f.u4(0)  # FUNC_CNT
             wrr_id = f.cn()
+            f.rest(5)  # FABWF_ID, FRAME_ID, MASK_ID, USR_DESC, EXC_DESC
             row = open_wafer.pop(head, None)
             if row is None:
                 out.wafers.append(Wafer(wafer_id=wrr_id or "(no WIR)", head=head, has_wir=False))
@@ -191,7 +199,10 @@ def parse(data: bytes) -> Stdf:
         elif kind in (HBR, SBR):
             f = _Fields(body, e, "HBR" if kind == HBR else "SBR")
             row = BinCount(f.u1(), f.u1(), f.u2(), f.u4(), f._take("c", b" ").decode("latin-1"))
+            f.rest(1)  # HBIN_NAM / SBIN_NAM
             (out.hard_bins if kind == HBR else out.soft_bins).append(row)
+        elif kind == MRR:
+            _Fields(body, e, "MRR").u4()  # FINISH_T, required: an empty MRR is no proper end
         elif kind == RDR:
             f = _Fields(body, e, "RDR")
             out.retest_bins = [f.u2() for _ in range(f.u2(0))] or "all"

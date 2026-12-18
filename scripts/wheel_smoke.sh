@@ -14,7 +14,7 @@ fi
 uv pip install -q --python "$py" "$work"/dist/*.whl
 cd "$work"
 "$py" -c "import wm811k; print('import ok:', wm811k.__file__)"
-for m in prepare baselines train spc yield_loss shift report; do
+for m in prepare baselines train spc yield_loss shift report retest; do
   "$py" -m "wm811k.$m" --help >/dev/null
   echo "wm811k.$m --help ok"
 done

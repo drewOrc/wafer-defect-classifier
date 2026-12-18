@@ -200,6 +200,17 @@ def test_retest_data_file_and_abnormal_end_are_reported():
     assert summarize(parse(every))["retest_data_file"] == "all"
 
 
+def _prr_body() -> bytes:
+    """A PRR up to PART_ID ("p"), before the optional PART_TXT and PART_FIX."""
+    return struct.pack("<BBBHHHhhI", 1, 1, P, 3, 1, 1, 0, 0, 0) + b"\x01p"
+
+
+def test_trailing_text_fields_may_be_left_out_or_given_whole():
+    for tail in (b"", b"\x00", b"\x02hi", b"\x02hi\x01\xff"):
+        (part,) = parse(Writer().rec(5, 20, _prr_body() + tail).done()).parts
+        assert part.part_id == "p"
+
+
 def test_trailing_optional_fields_may_be_left_out():
     body = struct.pack("<BBBHH", 1, 1, P, 3, 1)  # up to HARD_BIN, the last required field
     part = parse(Writer().rec(5, 20, body).done()).parts[0]
@@ -216,6 +227,18 @@ def test_an_empty_file_has_no_rates_rather_than_a_division_by_zero():
     [
         (hand_example()[:-1], "runs past the end"),
         (hand_example()[:-8], "does not end with an MRR"),  # cut at a record boundary
+        (Writer().rec(1, 20, b"").out, "MRR record too short"),  # FAR + an empty MRR
+        (Writer().rec(1, 20, b"\x00\x00").out, "MRR record ends inside a field"),
+        (Writer().rec(5, 20, _prr_body() + b"\x03a").done(), "PRR string runs past"),  # PART_TXT
+        (Writer().rec(5, 20, _prr_body() + b"\x00\x02a").done(), "PRR string runs past"),
+        (
+            Writer().rec(2, 20, struct.pack("<BBI6I", 1, 255, 0, *[0] * 6) + b"\x00\x04x").done(),
+            "WRR string runs past",
+        ),  # FABWF_ID says 4 bytes, 1 follows
+        (
+            Writer().rec(1, 40, struct.pack("<BBHIc", 255, 255, 1, 1, b"P") + b"\x05ab").done(),
+            "HBR string runs past",
+        ),  # HBIN_NAM says 5 bytes, 2 follow
         (b"\x02\x00\x00\x0a\x02\x04", "does not end with an MRR"),
         (Writer().rec(5, 20, struct.pack("<BBBHHHhB", 1, 1, 0, 3, 1, 1, 0, 0)).done(), "inside"),
         (hand_example() + b"\x00\x00", "inside a record header"),

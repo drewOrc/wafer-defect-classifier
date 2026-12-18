@@ -211,6 +211,11 @@ def test_trailing_text_fields_may_be_left_out_or_given_whole():
         assert part.part_id == "p"
 
 
+def test_mrr_descriptions_may_be_left_out_or_given_whole():
+    for tail in (b"", b" ", b" \x02ok", b" \x02ok\x00"):
+        assert parse(Writer().rec(1, 20, struct.pack("<I", 0) + tail).out).parts == []
+
+
 def test_trailing_optional_fields_may_be_left_out():
     body = struct.pack("<BBBHH", 1, 1, P, 3, 1)  # up to HARD_BIN, the last required field
     part = parse(Writer().rec(5, 20, body).done()).parts[0]
@@ -229,6 +234,8 @@ def test_an_empty_file_has_no_rates_rather_than_a_division_by_zero():
         (hand_example()[:-8], "does not end with an MRR"),  # cut at a record boundary
         (Writer().rec(1, 20, b"").out, "MRR record too short"),  # FAR + an empty MRR
         (Writer().rec(1, 20, b"\x00\x00").out, "MRR record ends inside a field"),
+        (Writer().rec(1, 20, b"\0\0\0\0 \x03a").out, "MRR string runs past"),  # USR_DESC
+        (Writer().rec(1, 20, b"\0\0\0\0 \x00\x02a").out, "MRR string runs past"),  # EXC_DESC
         (Writer().rec(5, 20, _prr_body() + b"\x03a").done(), "PRR string runs past"),  # PART_TXT
         (Writer().rec(5, 20, _prr_body() + b"\x00\x02a").done(), "PRR string runs past"),
         (

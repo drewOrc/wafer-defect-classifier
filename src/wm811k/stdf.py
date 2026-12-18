@@ -202,7 +202,10 @@ def parse(data: bytes) -> Stdf:
             f.rest(1)  # HBIN_NAM / SBIN_NAM
             (out.hard_bins if kind == HBR else out.soft_bins).append(row)
         elif kind == MRR:
-            _Fields(body, e, "MRR").u4()  # FINISH_T, required: an empty MRR is no proper end
+            f = _Fields(body, e, "MRR")
+            f.u4()  # FINISH_T, required: an empty MRR is no proper end
+            f._take("c", b" ")  # DISP_COD
+            f.rest(2)  # USR_DESC, EXC_DESC
         elif kind == RDR:
             f = _Fields(body, e, "RDR")
             out.retest_bins = [f.u2() for _ in range(f.u2(0))] or "all"

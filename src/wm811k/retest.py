@@ -14,7 +14,7 @@ import json
 from collections import Counter
 from typing import Any
 
-from wm811k.stdf import BinCount, Part, Stdf, read
+from wm811k.stdf import BinCount, Part, Stdf, StdfError, read
 
 OUTCOMES = ("pass", "fail", "invalid")
 BY_PART_ID, BY_XY, ABNORMAL_END, FAILED, PF_INVALID = 0x01, 0x02, 0x04, 0x08, 0x10
@@ -152,6 +152,8 @@ def summarize(stdf: Stdf) -> dict[str, Any]:
     wafer_retested = Counter(
         r for s, a in zip(rows, dies.values(), strict=True) if len(a) > 1 for r in s
     )
+    # A retest-only file lacks the dies that passed first time, so die yields would mislead.
+    partial = stdf.retest_bins is not None
     return {
         "byte_order": stdf.byte_order,
         "test_order": "file order of PRR records; the file gives no other",
@@ -181,8 +183,8 @@ def summarize(stdf: Stdf) -> dict[str, Any]:
         },
         "yield": {
             "record_pass_rate": _rate(record_pass, len(parts)),  # per record, not per die
-            "first_pass": _rate(first_pass, len(dies)),
-            "last_attempt": _rate(last_pass, len(dies)),
+            "first_pass": None if partial else _rate(first_pass, len(dies)),
+            "last_attempt": None if partial else _rate(last_pass, len(dies)),
         },
         "recovery": {
             "first_fail_retested": sum(outcome(a[0]) == "fail" for a in retested),
@@ -221,7 +223,12 @@ def summarize(stdf: Stdf) -> dict[str, Any]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("path", help="STDF V4 file")
-    print(json.dumps(summarize(read(ap.parse_args().path)), indent=2))
+    path = ap.parse_args().path
+    try:
+        stdf = read(path)
+    except (StdfError, OSError) as e:
+        raise SystemExit(f"wm811k.retest: {path}: {e}") from None
+    print(json.dumps(summarize(stdf), indent=2))
 
 
 if __name__ == "__main__":

@@ -28,11 +28,11 @@ class Writer:
     def cn(self, s: str) -> bytes:
         return bytes([len(s)]) + s.encode()
 
-    def wir(self, wafer: str, head: int = 1) -> "Writer":
-        return self.rec(2, 10, struct.pack(self.e + "BBI", head, 255, 0) + self.cn(wafer))
+    def wir(self, wafer: str, head: int = 1, grp: int = 255) -> "Writer":
+        return self.rec(2, 10, struct.pack(self.e + "BBI", head, grp, 0) + self.cn(wafer))
 
-    def wrr(self, head=1, part=0xFFFFFFFF, rtst=0xFFFFFFFF, good=0xFFFFFFFF, wafer="") -> "Writer":
-        body = struct.pack(self.e + "BBIIIIII", head, 255, 0, part, rtst, 0xFFFFFFFF, good, 0)
+    def wrr(self, head=1, part=0xFFFFFFFF, rtst=0xFFFFFFFF, good=0xFFFFFFFF, wafer="", grp=255):
+        body = struct.pack(self.e + "BBIIIIII", head, grp, 0, part, rtst, 0xFFFFFFFF, good, 0)
         return self.rec(2, 20, body + self.cn(wafer))
 
     def prr(self, x, y, flags=P, hard=None, soft=None, part_id="", head=1, site=1):
@@ -257,11 +257,17 @@ def test_an_empty_file_has_no_rates_rather_than_a_division_by_zero():
         (Writer().rec(5, 20, struct.pack("<BBBH", 1, 1, 0, 3)).done(), "PRR record too short"),
         (Writer().rec(2, 10, b"\x01\xff\x00\x00\x00\x00\x05ab").done(), "past the record"),
         (Writer().wir("W1").prr(0, 0).wir("W2").wrr().done(), "before the WRR"),
+        (Writer().wir("W1", grp=1).prr(0, 0).wrr(part=1, grp=2).done(), "SITE_GRP 2, its WIR 1"),
     ],
 )
 def test_a_damaged_file_raises_instead_of_giving_a_partial_answer(data, message):
     with pytest.raises(StdfError, match=message):
         parse(data)
+
+
+def test_a_wrr_with_the_same_site_group_closes_its_wafer():
+    s = summarize(parse(Writer().wir("W1", grp=1).prr(0, 0).wrr(part=1, grp=1).done()))
+    assert s["wafers"][0]["file"]["part_cnt"] == 1
 
 
 def test_the_command_line_reports_a_bad_file_in_one_line(tmp_path, monkeypatch):

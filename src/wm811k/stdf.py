@@ -2,8 +2,9 @@
 bin summaries (HBR, SBR) and the retest-data flag (RDR). Every other record is skipped.
 
 A record or field cut short, a file that does not start with FAR or end with MRR, a version
-other than 4, or a WIR while that head's wafer is still open raises StdfError: no partial
-result is returned."""
+other than 4, a WIR while that head's wafer is still open, or a WRR whose SITE_GRP differs
+from its WIR's raises StdfError: no partial result is returned. One wafer is open per head at a
+time; parallel wafers on one head in different site groups are not supported."""
 
 from __future__ import annotations
 
@@ -139,6 +140,7 @@ def parse(data: bytes) -> Stdf:
         raise StdfError(f"CPU_TYPE {data[4]} does not match the byte order of the FAR length")
     out = Stdf(byte_order="big" if e == ">" else "little")
     open_wafer: dict[int, int] = {}  # head -> index in out.wafers of its open WIR
+    open_grp: dict[int, int] = {}  # head -> SITE_GRP of that WIR, which its WRR must repeat
     unnamed = 0
     at, kind = 0, None
     while at < len(data):
@@ -176,22 +178,24 @@ def parse(data: bytes) -> Stdf:
             )
         elif kind == WIR:
             f = _Fields(body, e, "WIR")
-            head, _, _ = f.u1(), f.u1(), f.u4(0)
+            head, grp, _ = f.u1(), f.u1(), f.u4(0)
             wafer_id = f.cn()
             if not wafer_id:
                 unnamed += 1
                 wafer_id = f"(unnamed {unnamed})"
             if head in open_wafer:
                 raise StdfError(f"WIR on head {head} before the WRR of its open wafer")
-            open_wafer[head] = len(out.wafers)
+            open_wafer[head], open_grp[head] = len(out.wafers), grp
             out.wafers.append(Wafer(wafer_id=wafer_id, head=head))
         elif kind == WRR:
             f = _Fields(body, e, "WRR")
-            head, _, _ = f.u1(), f.u1(), f.u4()
+            head, grp, _ = f.u1(), f.u1(), f.u4()
             counts = [_opt(f.u4(MISSING_U4), MISSING_U4) for _ in range(4)]
             f.u4(0)  # FUNC_CNT
             wrr_id = f.cn()
             f.rest(5)  # FABWF_ID, FRAME_ID, MASK_ID, USR_DESC, EXC_DESC
+            if head in open_wafer and open_grp[head] != grp:
+                raise StdfError(f"WRR on head {head} has SITE_GRP {grp}, its WIR {open_grp[head]}")
             row = open_wafer.pop(head, None)
             if row is None:
                 out.wafers.append(Wafer(wafer_id=wrr_id or "(no WIR)", head=head, has_wir=False))

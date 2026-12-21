@@ -1,8 +1,9 @@
 """Read the STDF V4 records a die-level yield needs: wafer (WIR, WRR), part result (PRR),
 bin summaries (HBR, SBR) and the retest-data flag (RDR). Every other record is skipped.
 
-A record or field cut short, a file that does not start with FAR or end with MRR, or a
-version other than 4 raises StdfError: no partial result is returned."""
+A record or field cut short, a file that does not start with FAR or end with MRR, a version
+other than 4, or a WIR while that head's wafer is still open raises StdfError: no partial
+result is returned."""
 
 from __future__ import annotations
 
@@ -180,6 +181,8 @@ def parse(data: bytes) -> Stdf:
             if not wafer_id:
                 unnamed += 1
                 wafer_id = f"(unnamed {unnamed})"
+            if head in open_wafer:
+                raise StdfError(f"WIR on head {head} before the WRR of its open wafer")
             open_wafer[head] = len(out.wafers)
             out.wafers.append(Wafer(wafer_id=wafer_id, head=head))
         elif kind == WRR:

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from wm811k.retest import summarize
+from wm811k.retest import main, summarize
 from wm811k.stdf import StdfError, parse, read
 
 FIXTURE = Path(__file__).parent / "fixtures" / "stdf" / "HY-LOT-04_W01.stdf"
@@ -195,6 +195,8 @@ def test_retest_data_file_and_abnormal_end_are_reported():
     w = Writer().rec(1, 70, struct.pack("<HHH", 2, 5, 7)).wir("W1").prr(0, 0, F | ABNORMAL)
     s = summarize(parse(w.done()))
     assert s["retest_data_file"] == [5, 7]
+    assert s["yield"]["first_pass"] is None and s["yield"]["last_attempt"] is None
+    assert s["yield"]["record_pass_rate"] == 0
     assert s["records"]["abnormal_end"] == 1
     every = Writer().rec(1, 70, struct.pack("<H", 0)).done()  # NUM_BINS 0: all bins
     assert summarize(parse(every))["retest_data_file"] == "all"
@@ -254,11 +256,21 @@ def test_an_empty_file_has_no_rates_rather_than_a_division_by_zero():
         (b"\x02\x00\x00\x0a\x01\x04", "CPU_TYPE"),
         (Writer().rec(5, 20, struct.pack("<BBBH", 1, 1, 0, 3)).done(), "PRR record too short"),
         (Writer().rec(2, 10, b"\x01\xff\x00\x00\x00\x00\x05ab").done(), "past the record"),
+        (Writer().wir("W1").prr(0, 0).wir("W2").wrr().done(), "before the WRR"),
     ],
 )
 def test_a_damaged_file_raises_instead_of_giving_a_partial_answer(data, message):
     with pytest.raises(StdfError, match=message):
         parse(data)
+
+
+def test_the_command_line_reports_a_bad_file_in_one_line(tmp_path, monkeypatch):
+    bad = tmp_path / "bad.stdf"
+    bad.write_bytes(b"not stdf")
+    monkeypatch.setattr("sys.argv", ["retest", str(bad)])
+    with pytest.raises(SystemExit, match="does not start with a FAR") as e:
+        main()
+    assert e.value.code not in (0, None)  # a message as the code: printed, exit status 1
 
 
 def test_tsmap_fixture_is_the_pinned_upstream_file():

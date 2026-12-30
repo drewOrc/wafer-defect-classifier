@@ -27,6 +27,26 @@ labeled Test wafers with a pattern; `none` and unlabeled wafers are left out
 of it. Products are approximated by die count, and these are associations,
 not proven causes.
 
+## Yield from tester files
+
+A die that is tested twice is in the tester's log twice, so a yield depends
+on what is counted. This part reads STDF V4, the testers' log format, and
+keeps first attempts, retests and records apart. On two public demo files:
+
+- **One file, three yields.** The first file passes 85.1% of its test
+  records, 88.9% of its dies on the first attempt and 94.6% on the last.
+- **Retest recovers about half of the first failures:** 51% in one file and
+  41% in the other. 128 of the 129 recovered dies first failed in hard bin 8
+  or 20; in the other bins 1 of 98 recovered.
+- **The files do not mark their retests.** Their own retest count is 0, while
+  163 and 113 dies are tested twice.
+
+<a href="docs/retest-yield.md"><img src="results/figures/retest_yield.png" width="720" alt="Record pass rate, first-pass yield and last-attempt yield of two STDF demo files; the last-attempt yield is highest in both"></a>
+
+It is not known whether these files came from a real tester, so they show the
+method, not a product's yield. Definitions, tables and limits:
+[docs/retest-yield.md](docs/retest-yield.md).
+
 ## About the project
 
 This project started as a classifier benchmark and became an investigation
@@ -213,6 +233,9 @@ make spc
 make yield-loss
 make report      # regenerates the results block above
 ```
+
+The tester-file part needs two small public files instead; see
+[docs/retest-yield.md](docs/retest-yield.md#reproduce).
 
 ## Data and license
 

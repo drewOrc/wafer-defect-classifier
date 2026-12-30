@@ -88,6 +88,8 @@ def test_committed_readme_matches_committed_results(monkeypatch):
             str(ROOT / "docs" / "model-selection.md"),
             "--yield-doc",
             str(ROOT / "docs" / "yield-loss.md"),
+            "--retest-doc",
+            str(ROOT / "docs" / "retest-yield.md"),
             "--check",
         ],
     )

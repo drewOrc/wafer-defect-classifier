@@ -17,6 +17,12 @@ The pickle, the zip, converted `.npz` arrays and anything under `data/`.
 Any wafer map images added to the repo come from WM-811K and are outside
 the MIT license.
 
+No separate licence is stated for the two public STDF demo files used in
+[retest-yield.md](retest-yield.md), so they stay out of the repo and CI as
+well. Only aggregate counts, the source links and the SHA-256 values are published. The
+one STDF file in the repo is an MIT-licensed synthetic test fixture
+(`tests/fixtures/stdf/README.md`).
+
 ## Why the pickle is untrusted input
 
 Loading a pickle calls whatever functions the file names, so a modified

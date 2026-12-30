@@ -77,7 +77,11 @@ def test_hand_example_counts_every_outcome_and_transition():
     assert (t["pass"]["fail"], t["pass"]["invalid"], t["fail"]["fail"]) == (1, 1, 1)
     assert sum(sum(r.values()) for r in t.values()) == 7
     assert s["yield"] == {"record_pass_rate": 7 / 15, "first_pass": 3 / 7, "last_attempt": 4 / 7}
-    assert s["recovery"] == {"first_fail_retested": 3, "fail_to_pass": 2}
+    assert s["recovery"] == {
+        "first_fail_retested": 3,
+        "fail_to_pass": 2,
+        "by_first_hard_bin": {"5": {"first_fail": 3, "retested": 3, "last_attempt_pass": 2}},
+    }
 
 
 def test_net_change_counts_invalid_on_both_sides():

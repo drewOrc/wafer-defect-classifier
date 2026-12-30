@@ -1,0 +1,256 @@
+{
+  "files": {
+    "demofile.stdf": {
+      "source": "https://github.com/cmars/pystdf/blob/2215079c00e2f7b4c0be133baef4bf2a70d25859/data/demofile.stdf",
+      "sha256": "7f9e492c365239a33491dcdaf5bf43939f202536d2f945e10f1985d0254e8952",
+      "bytes": 4558921,
+      "records": {
+        "total": 1619,
+        "by_outcome": {
+          "pass": 1378,
+          "fail": 241,
+          "invalid": 0
+        },
+        "abnormal_end": 0,
+        "without_coordinates": 0,
+        "without_coordinates_by_outcome": {
+          "pass": 0,
+          "fail": 0,
+          "invalid": 0
+        }
+      },
+      "dies": {
+        "total": 1456,
+        "retested": 163,
+        "attempts": {
+          "1": 1293,
+          "2": 163
+        },
+        "first_attempt": {
+          "pass": 1294,
+          "fail": 162,
+          "invalid": 0
+        },
+        "last_attempt": {
+          "pass": 1377,
+          "fail": 79,
+          "invalid": 0
+        },
+        "transitions": {
+          "pass": {
+            "pass": 1294,
+            "fail": 0,
+            "invalid": 0
+          },
+          "fail": {
+            "pass": 83,
+            "fail": 79,
+            "invalid": 0
+          },
+          "invalid": {
+            "pass": 0,
+            "fail": 0,
+            "invalid": 0
+          }
+        }
+      },
+      "net_change": {
+        "last_pass_minus_first_pass": 83,
+        "into_pass": 83,
+        "out_of_pass": 0
+      },
+      "yield": {
+        "record_pass_rate": 0.851143,
+        "first_pass": 0.888736,
+        "last_attempt": 0.945742
+      },
+      "recovery": {
+        "first_fail_retested": 162,
+        "fail_to_pass": 83,
+        "by_first_hard_bin": {
+          "2": {
+            "first_fail": 28,
+            "retested": 28,
+            "last_attempt_pass": 0
+          },
+          "4": {
+            "first_fail": 4,
+            "retested": 4,
+            "last_attempt_pass": 0
+          },
+          "5": {
+            "first_fail": 8,
+            "retested": 8,
+            "last_attempt_pass": 0
+          },
+          "7": {
+            "first_fail": 1,
+            "retested": 1,
+            "last_attempt_pass": 0
+          },
+          "8": {
+            "first_fail": 52,
+            "retested": 52,
+            "last_attempt_pass": 30
+          },
+          "10": {
+            "first_fail": 10,
+            "retested": 10,
+            "last_attempt_pass": 0
+          },
+          "16": {
+            "first_fail": 1,
+            "retested": 1,
+            "last_attempt_pass": 0
+          },
+          "17": {
+            "first_fail": 4,
+            "retested": 4,
+            "last_attempt_pass": 1
+          },
+          "20": {
+            "first_fail": 54,
+            "retested": 54,
+            "last_attempt_pass": 52
+          }
+        }
+      },
+      "retest_links": {
+        "flag_xy_matched": 0,
+        "flag_xy_unmatched": 0,
+        "flag_part_id_matched": 0,
+        "flag_part_id_matched_other_xy": 0,
+        "flag_part_id_matched_no_xy": 0,
+        "flag_part_id_unmatched": 0,
+        "both_flags_set": 0,
+        "inferred_repeat_xy": 163
+      },
+      "wafers": 1,
+      "wrr_retest_count": 0,
+      "hard_bin_summary_matches": [
+        "every_record"
+      ]
+    },
+    "lot2.stdf": {
+      "source": "https://github.com/cmars/pystdf/blob/2215079c00e2f7b4c0be133baef4bf2a70d25859/data/lot2.stdf",
+      "sha256": "e2a77df87fbf97c17e8e1a48bb4a702aa2307e1ce6abb41291022269af085958",
+      "bytes": 4418001,
+      "records": {
+        "total": 1569,
+        "by_outcome": {
+          "pass": 1389,
+          "fail": 180,
+          "invalid": 0
+        },
+        "abnormal_end": 0,
+        "without_coordinates": 0,
+        "without_coordinates_by_outcome": {
+          "pass": 0,
+          "fail": 0,
+          "invalid": 0
+        }
+      },
+      "dies": {
+        "total": 1456,
+        "retested": 113,
+        "attempts": {
+          "1": 1343,
+          "2": 113
+        },
+        "first_attempt": {
+          "pass": 1343,
+          "fail": 113,
+          "invalid": 0
+        },
+        "last_attempt": {
+          "pass": 1389,
+          "fail": 67,
+          "invalid": 0
+        },
+        "transitions": {
+          "pass": {
+            "pass": 1343,
+            "fail": 0,
+            "invalid": 0
+          },
+          "fail": {
+            "pass": 46,
+            "fail": 67,
+            "invalid": 0
+          },
+          "invalid": {
+            "pass": 0,
+            "fail": 0,
+            "invalid": 0
+          }
+        }
+      },
+      "net_change": {
+        "last_pass_minus_first_pass": 46,
+        "into_pass": 46,
+        "out_of_pass": 0
+      },
+      "yield": {
+        "record_pass_rate": 0.885277,
+        "first_pass": 0.92239,
+        "last_attempt": 0.953984
+      },
+      "recovery": {
+        "first_fail_retested": 113,
+        "fail_to_pass": 46,
+        "by_first_hard_bin": {
+          "2": {
+            "first_fail": 21,
+            "retested": 21,
+            "last_attempt_pass": 0
+          },
+          "4": {
+            "first_fail": 3,
+            "retested": 3,
+            "last_attempt_pass": 0
+          },
+          "5": {
+            "first_fail": 10,
+            "retested": 10,
+            "last_attempt_pass": 0
+          },
+          "7": {
+            "first_fail": 3,
+            "retested": 3,
+            "last_attempt_pass": 0
+          },
+          "8": {
+            "first_fail": 55,
+            "retested": 55,
+            "last_attempt_pass": 30
+          },
+          "10": {
+            "first_fail": 5,
+            "retested": 5,
+            "last_attempt_pass": 0
+          },
+          "20": {
+            "first_fail": 16,
+            "retested": 16,
+            "last_attempt_pass": 16
+          }
+        }
+      },
+      "retest_links": {
+        "flag_xy_matched": 0,
+        "flag_xy_unmatched": 0,
+        "flag_part_id_matched": 0,
+        "flag_part_id_matched_other_xy": 0,
+        "flag_part_id_matched_no_xy": 0,
+        "flag_part_id_unmatched": 0,
+        "both_flags_set": 0,
+        "inferred_repeat_xy": 113
+      },
+      "wafers": 1,
+      "wrr_retest_count": 0,
+      "hard_bin_summary_matches": [
+        "every_record"
+      ]
+    }
+  }
+}

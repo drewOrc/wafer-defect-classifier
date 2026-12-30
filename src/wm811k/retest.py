@@ -1,7 +1,7 @@
 """Retest-aware yield from one STDF V4 file.
 
-A die is a test head, a wafer ID and an X/Y, so two WIRs of one wafer ID on one head are one
-wafer tested twice. Its attempts are its PRRs in file order, the only order STDF gives, so
+A die is a test head, a wafer ID and an X/Y, so two WIR/WRR pairs with one wafer ID on one head
+are one wafer tested twice. Its attempts are its PRRs in file order, the only order STDF gives, so
 "last" means last in the file. Every rate over dies uses the same denominator: dies with
 coordinates. Parts without coordinates are counted on their own.
 

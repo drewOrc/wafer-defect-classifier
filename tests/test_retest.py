@@ -153,6 +153,28 @@ def test_one_wafer_id_in_two_wirs_is_one_wafer_tested_twice_without_double_count
     assert s["wafers"][0]["wrr_wafer_id"] == "W1"
 
 
+def test_two_wir_ids_with_one_wrr_id_are_one_wafer_and_its_retest_counts():
+    w = Writer().wir("TMP1").prr(0, 0, F, part_id="1").wrr(wafer="W1")
+    w.wir("TMP2").prr(0, 0, P | BY_ID, part_id="1").wrr(wafer="W1")
+    s = summarize(parse(w.done()))
+    assert (s["dies"]["total"], s["dies"]["retested"]) == (1, 1)
+    assert s["retest_links"]["flag_part_id_matched"] == 1
+
+
+def test_one_wir_id_with_two_wrr_ids_is_two_wafers_and_no_retest():
+    w = Writer().wir("TMP").prr(0, 0, F).wrr(wafer="W1").wir("TMP").prr(0, 0, P).wrr(wafer="W2")
+    s = summarize(parse(w.done()))
+    assert (s["dies"]["total"], s["dies"]["retested"]) == (2, 0)
+
+
+def test_the_wir_id_is_used_when_the_wrr_gives_none():
+    no_id = struct.pack("<BBI", 1, 255, 0) + struct.pack("<I", 1)  # ends after PART_CNT
+    w = Writer().wir("W1").prr(0, 0, F).wrr(wafer="").wir("W1").prr(0, 0, P).rec(2, 20, no_id)
+    stdf = parse(w.done())
+    assert [p.wafer for p in stdf.parts] == ["W1", "W1"]
+    assert summarize(stdf)["dies"]["retested"] == 1
+
+
 def test_a_wrr_without_its_wir_is_kept_and_marked():
     s = summarize(parse(Writer().prr(0, 0, P).wrr(part=5, wafer="X9").done()))
     (row,) = s["wafers"]

@@ -130,14 +130,14 @@ Required by the STDF V4 specification:
 - **WIR and WRR pairs match.** The two records around a wafer have the same
   HEAD_NUM and SITE_GRP ([V4-2007 text](https://www.roos.com/roos/documentation.nsf/3d6a93a7e05462cf85256a9c007dcaf3/92102f712ce51df48825783800832332/%24FILE/STDF%20Spec%20V4%202007.pdf#page=33),
   pp. 33 and 34). A pair whose SITE_GRP differs is refused.
+- **The WRR names the wafer.** A wafer ID in the WRR supersedes the one in its
+  WIR (p. 34), so dies are grouped by it. The WIR's ID is used when the WRR
+  gives none or is missing. The summary shows both.
 
 Limits of this version of the reader:
 
 - **One open wafer per head.** A second WIR on a head before its WRR is
   refused, even when it names another site group.
-- **The WIR names the wafer.** The specification says a wafer ID in the WRR
-  supersedes the one in the WIR (p. 34). This reader does not follow that
-  yet: the summary shows both, but dies are grouped by the WIR's.
 - **Unpaired wafer records are marked, not refused.** A WIR with no WRR on its
   head, or a WRR with no open WIR on its head, stays in the summary with
   `has_wrr` or `has_wir` false.

@@ -36,13 +36,13 @@ class Part:
     x: int | None
     y: int | None
     part_id: str
-    wafer: str | None  # the open WIR's WAFER_ID on this head; None outside a wafer
+    wafer: str | None  # its WRR's WAFER_ID, else its WIR's; None outside a wafer
     wafer_row: int | None  # index in Stdf.wafers of that WIR
 
 
 @dataclass
 class Wafer:
-    wafer_id: str
+    wafer_id: str  # the WIR's; the WRR's own is wrr_wafer_id
     head: int
     part_cnt: int | None = None
     rtst_cnt: int | None = None
@@ -225,4 +225,8 @@ def parse(data: bytes) -> Stdf:
             out.retest_bins = [f.u2() for _ in range(f.u2(0))] or "all"
     if kind != MRR:
         raise StdfError("file does not end with an MRR record, so it may be cut short")
+    for p in out.parts:
+        # The spec lets a WRR's wafer ID supersede its WIR's, and the WRR comes after the parts.
+        if p.wafer_row is not None and out.wafers[p.wafer_row].wrr_wafer_id:
+            p.wafer = out.wafers[p.wafer_row].wrr_wafer_id
     return out

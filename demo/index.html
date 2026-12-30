@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wafer Map Demo</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #000; --line: #2a2e39; --fg: #d1d4dc; --strong: #f0f3fa; --muted: #868993;
+    --red: #f23645; --green: #22ab94; --blue: #2962ff; --pass: #3a4152;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif;
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 28px; line-height: 1.25; margin: 0 0 8px; color: var(--strong); }
+  a { color: #5b9cf6; }
+  .caption, footer { font-size: 13px; color: var(--muted); }
+  fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 8px 16px 12px; margin: 24px 0; display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; }
+  input { accent-color: var(--blue); }
+  input:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+  #result { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 24px; }
+  canvas { width: 100%; max-width: 448px; aspect-ratio: 1; image-rendering: pixelated; border: 1px solid var(--line); display: block; }
+  .key::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 4px; background: var(--c); border: 1px solid var(--muted); }
+  .key { margin-right: 14px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 0 16px; margin: 0 0 12px; }
+  dd { margin: 0; color: var(--strong); font-weight: 600; }
+  .right { color: var(--green); } .wrong { color: var(--red); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  caption { text-align: left; color: var(--muted); font-size: 13px; }
+  th { text-align: left; font-weight: 400; white-space: nowrap; padding: 3px 12px 3px 0; }
+  td:last-child { text-align: right; width: 5em; }
+  .bar { height: 12px; background: var(--blue); }
+  tr.top th, tr.top td { color: var(--strong); font-weight: 600; }
+  footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Wafer map classifier: nine examples</h1>
+  <p>Pick a wafer to see its map, the model's prediction and the label it carries in the dataset.
+  These are examples, <strong>not a measure of accuracy</strong>: one wafer per class, chosen by a
+  rule fixed before their predictions were computed (<span id="rule"></span>), wrong predictions included. For accuracy, see
+  <a href="https://github.com/drewOrc/wafer-defect-classifier#final-model-on-test-scored-once">the Test results</a>.</p>
+  <p class="caption">Predictions were computed ahead of time; no model runs on this page.</p>
+  <noscript>This page needs JavaScript to show the examples.</noscript>
+
+  <fieldset id="picker"><legend>Example wafer, by true label</legend></fieldset>
+
+  <div id="result">
+    <div>
+      <canvas id="map" width="64" height="64" role="img"></canvas>
+      <p class="caption"><span class="key" style="--c: var(--red)">fail die</span><span class="key" style="--c: var(--pass)">pass die</span><span class="key" style="--c: var(--bg)">off wafer</span><br>
+      Map resized to 64 x 64. The model sees only the fail dies, cropped to the wafer, plus each
+      pixel's distance from the centre.</p>
+    </div>
+    <div>
+      <dl aria-live="polite" aria-atomic="true">
+        <dt>True label</dt><dd id="label"></dd>
+        <dt>Predicted</dt><dd id="predicted"></dd>
+        <dt>Result</dt><dd id="verdict"></dd>
+      </dl>
+      <table><caption>Probability the model gives each class</caption><tbody id="probabilities"></tbody></table>
+    </div>
+  </div>
+
+  <footer>
+    <p>Model: <span id="model"></span>. Checkpoint: <span id="checkpoint"></span>, SHA-256
+    <span id="checkpoint_sha256"></span>, retrained from the published configuration and not in git.
+    Data split: the dataset's own <span id="split"></span> split. Wafer shown: row <span id="row"></span> of LSWMD.pkl.</p>
+    <p>Wafer maps: WM-811K (Wu, Jang and Chen, IEEE Transactions on Semiconductor Manufacturing
+    28(1), 2015), from <a href="https://www.kaggle.com/datasets/qingyi/wm811k-wafer-map">Kaggle</a>.
+    The example maps are not covered by this repository's MIT license, which applies to the code.</p>
+  </footer>
+</main>
+<script src="examples.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+for (const key of ["rule", "model", "checkpoint", "checkpoint_sha256", "split"]) $(key).textContent = DEMO[key];
+const css = getComputedStyle(document.documentElement);
+const colors = ["--bg", "--pass", "--red"].map(name => css.getPropertyValue(name));
+
+const show = example => {
+  const ctx = $("map").getContext("2d");
+  example.map.forEach((line, y) => [...line].forEach((die, x) => {
+    ctx.fillStyle = colors[die];
+    ctx.fillRect(x, y, 1, 1);
+  }));
+  $("map").setAttribute("aria-label", `Wafer map, row ${example.row}, labeled ${example.label}`);
+  $("label").textContent = example.label;
+  $("predicted").textContent = example.predicted;
+  $("row").textContent = example.row;
+  const right = example.predicted === example.label;
+  $("verdict").textContent = right ? "Correct" : "Wrong";
+  $("verdict").className = right ? "right" : "wrong";
+  $("probabilities").replaceChildren(...DEMO.classes.map((name, i) => {
+    const p = example.probabilities[i], tr = document.createElement("tr");
+    tr.innerHTML = '<th scope="row"></th><td style="width:100%"><div class="bar"></div></td><td></td>';
+    tr.className = name === example.predicted ? "top" : "";
+    tr.cells[0].textContent = name;
+    tr.querySelector(".bar").style.width = `${p * 100}%`;
+    tr.cells[2].textContent = `${(p * 100).toFixed(1)}%`;
+    return tr;
+  }));
+};
+
+DEMO.examples.forEach((example, i) => {
+  const label = document.createElement("label"), input = document.createElement("input");
+  Object.assign(input, { type: "radio", name: "example", checked: i === 0, autocomplete: "off" });
+  input.addEventListener("change", () => show(example));
+  label.append(input, example.label);
+  $("picker").append(label);
+});
+show(DEMO.examples[0]);
+</script>
+</body>
+</html>

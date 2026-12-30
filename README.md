@@ -237,6 +237,53 @@ make report      # regenerates the results block above
 The tester-file part needs two small public files instead; see
 [docs/retest-yield.md](docs/retest-yield.md#reproduce).
 
+## Demo
+
+[demo/index.html](demo/index.html) shows nine Test wafers, one at a time:
+the map, the predicted class, the probability of every class and the true
+label. They are the first labeled Test wafer of each class in dataset
+order, a rule fixed before their predictions were computed, and wrong
+predictions stay in. They are examples, not a measure of accuracy.
+
+**View it.** Needs only git and a browser; the predictions are precomputed.
+GitHub shows the file as source, so clone and open it:
+
+```bash
+git clone https://github.com/drewOrc/wafer-defect-classifier.git
+cd wafer-defect-classifier
+open demo/index.html     # Linux: xdg-open demo/index.html
+```
+
+**Regenerate the examples.** A clean clone has neither the dataset nor the
+model weights. Download the dataset and run `make setup` and `make prepare`
+as in [Reproduce](#reproduce), then:
+
+```bash
+make demo-retrain  # only without weights: retrains, then scores Test once to compare; about 2 h 20 min on a 10-core Apple CPU
+make demo          # writes demo/examples.js from verified weights; never trains or scores all of Test
+make demo-check    # compares the committed examples with the dataset and the weights
+```
+
+The model is the final model above, seed 42
+(`augment_inv_sqrt_residual_long_seed42.pt`, SHA-256
+`7ad42b5a374a4cd706d3ba3b1cfd8f81324a9970ccc90fd40a92225fc32793a0`).
+Its weights were not kept from the published run, so they were retrained
+from the same configuration, and they are not in git. `make demo-retrain`
+keeps new weights only if the training history equals the published one
+(`results/final/`), then compares the Test confusion matrix. Test was run
+again only for that comparison; nothing was tuned or selected on it.
+
+`make demo` accepts weights with the SHA-256 above, or weights that
+`make demo-retrain` matched on this machine with the same dataset and
+split. The second case covers an equal model whose file hash differs, for
+example after a PyTorch update. `demo/examples.js` then names the new hash;
+to commit it, also update `CHECKPOINT_SHA256` in `src/wm811k/demo.py` and
+the hash above, or `make test` fails. Another machine may round differently
+in training and not match at all; the demo can still be viewed.
+
+The example maps come from WM-811K and are not covered by this
+repository's MIT license.
+
 ## Data and license
 
 The data is not included. WM-811K is available on Kaggle as

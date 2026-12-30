@@ -15,7 +15,7 @@ downloading it.
 The pickle, the zip, converted `.npz` arrays and anything under `data/`.
 `.gitignore` excludes them and a CI step fails if one is tracked anyway.
 Any wafer map images added to the repo come from WM-811K and are outside
-the MIT license.
+the MIT license; the nine maps in `demo/examples.js` are the only ones.
 
 No separate licence is stated for the two public STDF demo files used in
 [retest-yield.md](retest-yield.md), so they stay out of the repo and CI as

@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 from sklearn.model_selection import StratifiedGroupKFold
+from torch import nn
 
 from wm811k import classical
 from wm811k.config import Config, load_config
@@ -180,18 +181,14 @@ def run(cfg: Config, seed: int, variant: str, split: str = "dev") -> dict[str, A
     return result
 
 
-def final_test(cfg: Config, seed: int) -> dict[str, Any]:
-    """The one Test run of the frozen model: trained on Training (minus lot-held-out inner
-    validation for epoch choice), scored on Test. Refuses to run twice for a seed."""
-    out = cfg.results_dir / "final" / f"{FINAL}_seed{seed}.json"
-    if out.exists():
-        raise SystemExit(f"{out} exists: Test is scored once per seed; delete it on purpose")
+def train_final(
+    cfg: Config, seed: int, a: dict[str, np.ndarray], x: np.ndarray
+) -> tuple[nn.Module, list[dict[str, float]], np.ndarray, np.ndarray]:
+    """The frozen model trained on Training minus lot-held-out inner validation; also returns
+    its history and the train and inner-validation indices. No Test row is read."""
     v = VARIANTS[FINAL]
     set_determinism(seed, cfg.threads)
-    a = load_arrays(cfg.arrays_path)
-    x, y, is_test = canonical_fail_maps(a["X"]), a["y"], a["is_test"]
-    dies = a["w_dies"][a["w_label"] >= 0]
-    train_idx, test_idx = np.flatnonzero(~is_test), np.flatnonzero(is_test)
+    y, train_idx = a["y"], np.flatnonzero(~a["is_test"])
     tr, va = split_train_val(y[train_idx], labeled_lots(a)[train_idx], INNER_FRACTION, seed)
     tr, va = train_idx[tr], train_idx[va]
     model, history = fit(
@@ -209,6 +206,21 @@ def final_test(cfg: Config, seed: int) -> dict[str, Any]:
         residual=True,
         cosine_lr=True,
     )
+    return model, history, tr, va
+
+
+def final_test(cfg: Config, seed: int) -> dict[str, Any]:
+    """The one Test run of the frozen model: trained on Training (minus lot-held-out inner
+    validation for epoch choice), scored on Test. Refuses to run twice for a seed."""
+    out = cfg.results_dir / "final" / f"{FINAL}_seed{seed}.json"
+    if out.exists():
+        raise SystemExit(f"{out} exists: Test is scored once per seed; delete it on purpose")
+    v = VARIANTS[FINAL]
+    a = load_arrays(cfg.arrays_path)
+    x, y = canonical_fail_maps(a["X"]), a["y"]
+    dies = a["w_dies"][a["w_label"] >= 0]
+    test_idx = np.flatnonzero(a["is_test"])
+    model, history, tr, va = train_final(cfg, seed, a, x)
     pred, p_none = predict_with_none_prob(model, x[test_idx], cfg.batch_size)
     groups = none_coverage(dies[tr], y[tr], dies[test_idx])
     result = {

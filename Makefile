@@ -90,7 +90,7 @@ final-test:
 		uv run python -m wm811k.dev --config $(CONFIG) --seed $$s --final-test; \
 	done
 
-# demo/examples.js from the final model, seed 42; retrains it first (hours) if data/checkpoints/ has none
+# demo/examples.js; first retrains the final model, seed 42, if data/checkpoints/ has none (over 2 h)
 demo:
 	uv run python -m wm811k.demo --config $(CONFIG)
 

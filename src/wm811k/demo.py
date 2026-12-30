@@ -65,6 +65,22 @@ def load_checkpoint(cfg: Config) -> tuple[nn.Module, str]:
     return model.eval(), hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def reproduce_test(cfg: Config, a: dict[str, np.ndarray], model: nn.Module, sha256: str) -> None:
+    """Scores Test once per checkpoint, only to compare with the published confusion matrix;
+    the record stays beside the data, never in results/."""
+    record = cfg.arrays_path.parent / "reproduction" / f"{FINAL}_seed{SEED}.json"
+    r = json.loads(record.read_text(encoding="utf-8")) if record.exists() else {}
+    if r.get("checkpoint_sha256") != sha256:
+        test = a["is_test"]
+        pred = predict(model, canonical_fail_maps(a["X"][test]), cfg.batch_size)
+        r = {"checkpoint_sha256": sha256, "confusion": summarize(a["y"][test], pred)["confusion"]}
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text(json.dumps(r, indent=2) + "\n", encoding="utf-8")
+    if r["confusion"] != published_run(cfg)["test"]["confusion"]:
+        raise SystemExit(f"error: Test confusion matrix differs from the published run: {record}")
+    print("Test confusion matrix equals the published run", flush=True)
+
+
 @torch.no_grad()
 def probabilities(model: nn.Module, maps: np.ndarray) -> np.ndarray:
     """Softmax over all classes for raw 0/1/2 maps, with the final model's own preprocessing."""
@@ -159,11 +175,8 @@ def main() -> int:
         if not checkpoint_path(cfg).exists():
             train_checkpoint(cfg, a)
         model, sha256 = load_checkpoint(cfg)
-        test = a["is_test"]
-        pred = predict(model, canonical_fail_maps(a["X"][test]), cfg.batch_size)
-        if summarize(a["y"][test], pred)["confusion"] != published_run(cfg)["test"]["confusion"]:
-            raise SystemExit("error: Test confusion matrix differs from the published run")
-        print("Test confusion matrix equals the published run", flush=True)
+        print(f"checkpoint SHA-256 {sha256}", flush=True)
+        reproduce_test(cfg, a, model, sha256)
         OUT.write_text(PREFIX + json.dumps(build(a, model, sha256), indent=1) + ";\n", "utf-8")
     model, sha256 = load_checkpoint(cfg)
     demo = read_demo(OUT)

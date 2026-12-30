@@ -1,4 +1,4 @@
-.PHONY: setup lint format test smoke inputs dev late final-test demo demo-check pickle-globals prepare baselines train train-all spc yield-loss retest shift intervention report
+.PHONY: setup lint format test smoke inputs dev late final-test demo demo-check demo-retrain pickle-globals prepare baselines train train-all spc yield-loss retest shift intervention report
 
 CONFIG ?= configs/baseline.yaml
 SEED ?= 42
@@ -90,13 +90,18 @@ final-test:
 		uv run python -m wm811k.dev --config $(CONFIG) --seed $$s --final-test; \
 	done
 
-# demo/examples.js; first retrains the final model, seed 42, if data/checkpoints/ has none (over 2 h)
+# demo/examples.js from the verified weights in data/checkpoints/; never trains or scores all of Test
 demo:
 	uv run python -m wm811k.demo --config $(CONFIG)
 
 # the committed demo examples against the dataset and the checkpoint
 demo-check:
 	uv run python -m wm811k.demo --config $(CONFIG) --check
+
+# weights for `make demo`: retrains the final model, seed 42 (over 2 h), then scores all of Test
+# once to compare with the published run
+demo-retrain:
+	uv run python -m wm811k.demo --config $(CONFIG) --retrain
 
 smoke:
 	scripts/wheel_smoke.sh

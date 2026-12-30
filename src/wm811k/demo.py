@@ -1,4 +1,4 @@
-"""Precomputed examples for demo/index.html: retrain or load the final model, write or check."""
+"""Precomputed examples for demo/index.html: write or check them, or retrain their model."""
 
 from __future__ import annotations
 
@@ -24,6 +24,8 @@ from wm811k.train import predict, set_determinism
 
 SEED = 42
 CHECKPOINT = f"{FINAL}_seed{SEED}.pt"
+# The weights whose history and Test confusion matrix equalled the published run (2026-12-30).
+CHECKPOINT_SHA256 = "7ad42b5a374a4cd706d3ba3b1cfd8f81324a9970ccc90fd40a92225fc32793a0"
 RULE = "the first labeled Test wafer of each class, in dataset order"
 OUT = Path("demo/examples.js")
 # A script, not JSON: browsers refuse fetch() on a page opened straight from disk.
@@ -59,26 +61,68 @@ def train_checkpoint(cfg: Config, a: dict[str, np.ndarray]) -> None:
 
 
 def load_checkpoint(cfg: Config) -> tuple[nn.Module, str]:
-    path = checkpoint_path(cfg)
     model = ResidualCNN(radius_channel=True)
-    model.load_state_dict(torch.load(path, weights_only=True))
-    return model.eval(), hashlib.sha256(path.read_bytes()).hexdigest()
+    model.load_state_dict(torch.load(checkpoint_path(cfg), weights_only=True))
+    return model.eval(), file_sha256(checkpoint_path(cfg))
+
+
+def file_sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def record_path(cfg: Config) -> Path:
+    return cfg.arrays_path.parent / "reproduction" / f"{FINAL}_seed{SEED}.json"
+
+
+def identity(a: dict[str, np.ndarray], sha256: str) -> dict[str, str]:
+    """What a Test comparison depends on. The arrays are hashed as read, because the pickle's
+    pinned SHA-256 says nothing about an .npz that changed after `make prepare`."""
+
+    def digest(*names: str) -> str:
+        h = hashlib.sha256()
+        for name in names:
+            h.update(f"{name} {a[name].dtype} {a[name].shape}".encode())
+            h.update(np.ascontiguousarray(a[name]))
+        return h.hexdigest()
+
+    return {
+        "checkpoint_sha256": sha256,
+        "dataset_sha256": digest("X", "y"),
+        "split_sha256": digest("is_test"),
+    }
 
 
 def reproduce_test(cfg: Config, a: dict[str, np.ndarray], model: nn.Module, sha256: str) -> None:
-    """Scores Test once per checkpoint, only to compare with the published confusion matrix;
-    the record stays beside the data, never in results/."""
-    record = cfg.arrays_path.parent / "reproduction" / f"{FINAL}_seed{SEED}.json"
-    r = json.loads(record.read_text(encoding="utf-8")) if record.exists() else {}
-    if r.get("checkpoint_sha256") != sha256:
-        test = a["is_test"]
-        pred = predict(model, canonical_fail_maps(a["X"][test]), cfg.batch_size)
-        r = {"checkpoint_sha256": sha256, "confusion": summarize(a["y"][test], pred)["confusion"]}
-        record.parent.mkdir(parents=True, exist_ok=True)
-        record.write_text(json.dumps(r, indent=2) + "\n", encoding="utf-8")
+    """Scores all of Test, only to compare with the published confusion matrix; the record
+    stays beside the data, never in results/."""
+    test = a["is_test"]
+    pred = predict(model, canonical_fail_maps(a["X"][test]), cfg.batch_size)
+    r = {**identity(a, sha256), "confusion": summarize(a["y"][test], pred)["confusion"]}
+    record = record_path(cfg)
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text(json.dumps(r, indent=2) + "\n", encoding="utf-8")
     if r["confusion"] != published_run(cfg)["test"]["confusion"]:
         raise SystemExit(f"error: Test confusion matrix differs from the published run: {record}")
     print("Test confusion matrix equals the published run", flush=True)
+
+
+def is_verified(cfg: Config, a: dict[str, np.ndarray], sha256: str) -> bool:
+    """The committed hash, or a local record of the same weights, data and split that matched."""
+    if sha256 == CHECKPOINT_SHA256:
+        return True
+    if not record_path(cfg).exists():
+        return False
+    record = json.loads(record_path(cfg).read_text(encoding="utf-8"))
+    confusion = published_run(cfg)["test"]["confusion"]
+    return record == {**identity(a, sha256), "confusion": confusion}
+
+
+def retrain(cfg: Config, a: dict[str, np.ndarray]) -> None:
+    train_checkpoint(cfg, a)
+    model, sha256 = load_checkpoint(cfg)
+    print(f"checkpoint SHA-256 {sha256}", flush=True)
+    reproduce_test(cfg, a, model, sha256)
+    print("weights verified; `make demo` writes the examples from them")
 
 
 @torch.no_grad()
@@ -166,17 +210,30 @@ def source_problems(
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", type=Path, required=True)
-    ap.add_argument("--check", action="store_true", help="compare the committed examples only")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="compare the committed examples only")
+    mode.add_argument(
+        "--retrain", action="store_true", help="retrain (hours), then score Test to compare"
+    )
     args = ap.parse_args()
     cfg = load_config(args.config)
+    path = checkpoint_path(cfg)
+    if args.retrain and path.exists():
+        raise SystemExit(f"error: {path} exists; move it away to retrain")
+    if not args.retrain and not path.exists():
+        raise SystemExit(f"error: no weights at {path}; run `make demo-retrain` (over 2 h)")
     set_determinism(SEED, cfg.threads)
     a = load_arrays(cfg.arrays_path)
+    if args.retrain:
+        retrain(cfg, a)
+        return 0
     if not args.check:
-        if not checkpoint_path(cfg).exists():
-            train_checkpoint(cfg, a)
+        if not is_verified(cfg, a, file_sha256(path)):
+            raise SystemExit(
+                f"error: {path} is not verified for this dataset and split; "
+                "move it away and run `make demo-retrain` (over 2 h)"
+            )
         model, sha256 = load_checkpoint(cfg)
-        print(f"checkpoint SHA-256 {sha256}", flush=True)
-        reproduce_test(cfg, a, model, sha256)
         OUT.write_text(PREFIX + json.dumps(build(a, model, sha256), indent=1) + ";\n", "utf-8")
     model, sha256 = load_checkpoint(cfg)
     demo = read_demo(OUT)

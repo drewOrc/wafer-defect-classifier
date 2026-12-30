@@ -23,7 +23,8 @@
 | `make train-all` | the two above for seeds 42, 43, 44 and both settings |
 | `make spc` | `results/spc.json` |
 | `make shift` | `results/shift.json`; reads the per-wafer test predictions `make train` writes to `data/predictions/` (not in git) |
-| `make demo` | `demo/examples.js`; trains `data/checkpoints/augment_inv_sqrt_residual_long_seed42.pt` first if it is missing (not in git) |
+| `make demo` | `demo/examples.js`, from verified weights only; never trains or scores all of Test |
+| `make demo-retrain` | `data/checkpoints/augment_inv_sqrt_residual_long_seed42.pt` if the training history equals the published one; then `data/reproduction/augment_inv_sqrt_residual_long_seed42.json`, the Test confusion matrix with the SHA-256 of the weights, dataset arrays and split (neither in git) |
 | `make report` | the results block in `README.md`; `make test` fails while it is stale |
 
 A CNN run file holds the seed, imbalance setting, image size, per-epoch training loss and

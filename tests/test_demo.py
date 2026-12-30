@@ -1,8 +1,9 @@
 import copy
 import dataclasses
+import hashlib
 import json
-import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -10,7 +11,8 @@ import torch
 
 from wm811k import CLASSES, demo
 from wm811k.config import load_config
-from wm811k.data import canonical_fail_maps
+from wm811k.data import canonical_fail_maps, save_arrays
+from wm811k.metrics import summarize
 from wm811k.model import ResidualCNN
 from wm811k.train import predict
 
@@ -35,9 +37,7 @@ def test_committed_examples_are_consistent():
     assert demo.file_problems(d) == []
     assert len(d["examples"]) <= 10
     assert (d["split"], d["rule"]) == ("Test", demo.RULE)
-    assert d["checkpoint"] == demo.CHECKPOINT and re.fullmatch(
-        "[0-9a-f]{64}", d["checkpoint_sha256"]
-    )
+    assert (d["checkpoint"], d["checkpoint_sha256"]) == (demo.CHECKPOINT, demo.CHECKPOINT_SHA256)
 
 
 def test_rule_picks_the_first_test_wafer_of_each_class(built):
@@ -135,28 +135,128 @@ def test_weights_are_saved_only_when_the_history_is_the_published_one(tmp_path, 
     assert np.array_equal(demo.probabilities(loaded, x), demo.probabilities(model, x))
 
 
-def test_test_is_scored_once_per_checkpoint_and_a_mismatch_stops(tmp_path, monkeypatch, built):
+@pytest.fixture
+def project(tmp_path, monkeypatch, built):
+    """Synthetic data, weights and published run on disk; `run(*flags)` is the command line."""
     _, a, model = built
+    a = {k: v.copy() for k, v in a.items()}
     cfg = dataclasses.replace(
         load_config(ROOT / "configs" / "baseline.yaml"),
         arrays_path=tmp_path / "data" / "a.npz",
         results_dir=tmp_path / "results",
     )
-    pred = predict(model, canonical_fail_maps(a["X"][a["is_test"]]), 27)
-    confusion = demo.summarize(a["y"][a["is_test"]], pred)["confusion"]
-    published = tmp_path / "results" / "final" / f"{demo.FINAL}_seed{demo.SEED}.json"
+    save_arrays(cfg.arrays_path, a)
+    demo.checkpoint_path(cfg).parent.mkdir()
+    torch.save(model.state_dict(), demo.checkpoint_path(cfg))
+    test = a["is_test"]
+    confusion = summarize(a["y"][test], predict(model, canonical_fail_maps(a["X"][test]), 27))
+    published = cfg.results_dir / "final" / f"{demo.FINAL}_seed{demo.SEED}.json"
     published.parent.mkdir(parents=True)
-    published.write_text(json.dumps({"test": {"confusion": confusion}}))
-    before = published.read_bytes()
-    demo.reproduce_test(cfg, a, model, "abc")
-    monkeypatch.setattr(demo, "predict", lambda *_: pytest.fail("Test scored twice"))
-    demo.reproduce_test(cfg, a, model, "abc")
-    assert published.read_bytes() == before
-    assert [p.name for p in (tmp_path / "results").rglob("*.json")] == [published.name]
-    confusion[0][0] += 1
-    published.write_text(json.dumps({"test": {"confusion": confusion}}))
+    history = [{"epoch": 1, "train_loss": 0.5, "val_macro_f1_9": 0.1}]
+    published.write_text(
+        json.dumps({"history": history, "test": {"confusion": confusion["confusion"]}})
+    )
+    monkeypatch.setattr(demo, "OUT", tmp_path / "examples.js")
+    monkeypatch.setattr(demo, "load_config", lambda _: cfg)
+    monkeypatch.setattr(demo, "train_final", lambda *_: pytest.fail("training started"))
+
+    def run(*flags):
+        monkeypatch.setattr("sys.argv", ["demo", "--config", "unused", *flags])
+        return demo.main()
+
+    return SimpleNamespace(cfg=cfg, a=a, model=model, history=history, published=published, run=run)
+
+
+def _forbid_test_scoring(monkeypatch):
+    monkeypatch.setattr(demo, "predict", lambda *_: pytest.fail("all of Test was scored"))
+
+
+def _sha256(p):
+    return hashlib.sha256(demo.checkpoint_path(p.cfg).read_bytes()).hexdigest()
+
+
+def test_verified_weights_without_a_local_record_never_score_test(project, monkeypatch):
+    monkeypatch.setattr(demo, "CHECKPOINT_SHA256", _sha256(project), raising=False)
+    _forbid_test_scoring(monkeypatch)
+    assert project.run() == 0
+    assert len(demo.read_demo(demo.OUT)["examples"]) == 9
+
+
+def _change_nothing(a):
+    pass
+
+
+def _change_data(a):
+    a["X"][-1, 0, 0] = (a["X"][-1, 0, 0] + 1) % 3
+
+
+def _change_label(a):
+    a["y"][-1] = 0
+
+
+def _change_split(a):
+    a["is_test"][-1] = False
+
+
+@pytest.mark.parametrize("change", [_change_nothing, _change_data, _change_label, _change_split])
+def test_a_record_counts_only_for_the_same_data_and_split(project, monkeypatch, change):
+    demo.reproduce_test(project.cfg, project.a, project.model, _sha256(project))
+    change(project.a)
+    save_arrays(project.cfg.arrays_path, project.a)
+    _forbid_test_scoring(monkeypatch)
+    if change is _change_nothing:
+        assert project.run() == 0
+        return
+    with pytest.raises(SystemExit, match="not verified for this dataset and split"):
+        project.run()
+    assert not demo.OUT.exists()
+
+
+def test_unverified_or_missing_weights_are_refused(project, monkeypatch):
+    _forbid_test_scoring(monkeypatch)
+    with pytest.raises(SystemExit, match="not verified.*make demo-retrain"):
+        project.run()
+    demo.checkpoint_path(project.cfg).unlink()
+    for flags in ((), ("--check",)):
+        with pytest.raises(SystemExit, match="no weights.*make demo-retrain"):
+            project.run(*flags)
+    assert not demo.OUT.exists()
+
+
+def test_a_record_of_other_weights_or_another_matrix_does_not_verify(project):
+    demo.reproduce_test(project.cfg, project.a, project.model, _sha256(project))
+    assert demo.is_verified(project.cfg, project.a, _sha256(project))
+    assert not demo.is_verified(project.cfg, project.a, "0" * 64)
+    published = json.loads(project.published.read_text())
+    published["test"]["confusion"][0][0] += 1
+    project.published.write_text(json.dumps(published))
+    assert not demo.is_verified(project.cfg, project.a, _sha256(project))
     with pytest.raises(SystemExit, match="confusion matrix differs"):
-        demo.reproduce_test(cfg, a, model, "abc")
+        demo.reproduce_test(project.cfg, project.a, project.model, _sha256(project))
+
+
+def test_retraining_verifies_weights_whose_file_hash_is_not_the_committed_one(project, monkeypatch):
+    before = project.published.read_bytes()
+    with pytest.raises(SystemExit, match="move it away to retrain"):
+        project.run("--retrain")
+    path = demo.checkpoint_path(project.cfg)
+    path.unlink()
+    monkeypatch.setattr(
+        demo, "train_final", lambda *_: (project.model, project.history, None, None)
+    )
+
+    def predict_after_save(*args):
+        assert path.exists()
+        return predict(*args)
+
+    monkeypatch.setattr(demo, "predict", predict_after_save)
+    assert project.run("--retrain") == 0
+    assert _sha256(project) != demo.CHECKPOINT_SHA256
+    _forbid_test_scoring(monkeypatch)
+    assert project.run() == 0
+    assert demo.read_demo(demo.OUT)["checkpoint_sha256"] == _sha256(project)
+    assert project.published.read_bytes() == before
+    assert list(project.cfg.results_dir.rglob("*.json")) == [project.published]
 
 
 def test_page_and_readme_state_the_source_license_and_limits():
@@ -166,4 +266,4 @@ def test_page_and_readme_state_the_source_license_and_limits():
         assert "WM-811K" in text and "not covered by this repository's MIT license" in text
         assert "not a measure of accuracy" in text
     assert "](demo/index.html)" in readme
-    assert demo.read_demo(EXAMPLES)["checkpoint_sha256"] in readme
+    assert demo.CHECKPOINT_SHA256 in readme

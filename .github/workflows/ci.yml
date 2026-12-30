@@ -33,6 +33,11 @@ jobs:
             echo "::error::tracked files above must not be in git (docs/data-handling.md)"
             exit 1
           fi
+          # No licence is stated for the STDF demo files; only the MIT fixture may be tracked.
+          if git ls-files | grep -iE '\.stdf?(\.gz)?$' | grep -vxF 'tests/fixtures/stdf/HY-LOT-04_W01.stdf'; then
+            echo "::error::tracked STDF files above must not be in git (docs/retest-yield.md)"
+            exit 1
+          fi
           echo "clean: $(git ls-files | wc -l) tracked files"
 
       - name: Install uv

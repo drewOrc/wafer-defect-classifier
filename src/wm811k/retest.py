@@ -89,6 +89,21 @@ def _bins(parts: list[Part], attr: str) -> dict[str, int]:
     return {str(b): n for b, n in sorted(c.items())}
 
 
+def bin_recovery(dies: list[list[Part]]) -> dict[str, dict[str, int]]:
+    """Dies whose first attempt failed, by that attempt's hard bin: how many were tested again
+    and how many passed on the last attempt."""
+    out: dict[int, dict[str, int]] = {}
+    for a in dies:
+        if outcome(a[0]) == "fail":
+            row = out.setdefault(
+                a[0].hard_bin, {"first_fail": 0, "retested": 0, "last_attempt_pass": 0}
+            )
+            row["first_fail"] += 1
+            row["retested"] += len(a) > 1
+            row["last_attempt_pass"] += outcome(a[-1]) == "pass"
+    return {str(b): row for b, row in sorted(out.items())}
+
+
 def reconcile(rows: list[BinCount], parts: list[Part], last: list[Part], attr: str) -> dict | None:
     """Compare the file's bin summary with counts from the PRRs, on two counting bases.
     Scope: the all-head summary (HEAD_NUM 255) when present; else, head by head, that head's
@@ -189,6 +204,7 @@ def summarize(stdf: Stdf) -> dict[str, Any]:
         "recovery": {
             "first_fail_retested": sum(outcome(a[0]) == "fail" for a in retested),
             "fail_to_pass": matrix["fail"]["pass"],
+            "by_first_hard_bin": bin_recovery(list(dies.values())),
         },
         "retest_links": retest_links(parts),
         "bins": {

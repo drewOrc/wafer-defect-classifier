@@ -1,5 +1,5 @@
-"""Results blocks in README, docs/shift-analysis.md, docs/model-selection.md and
-docs/yield-loss.md from results/*.json.
+"""Results blocks in README, docs/shift-analysis.md, docs/model-selection.md,
+docs/yield-loss.md and docs/retest-yield.md from results/*.json.
 
 `--check` exits 1 when any of them is stale."""
 
@@ -431,6 +431,85 @@ def build_yield_loss(results: Path) -> str:
     return "\n".join(out)
 
 
+def build_retest(results: Path) -> str:
+    files = json.loads((results / "retest.json").read_text(encoding="utf-8"))["files"]
+    names = list(files)
+
+    def row(label: str, cell) -> str:
+        return f"| {label} | " + " | ".join(cell(files[n]) for n in names) + " |"
+
+    def moved(a: str, b: str):
+        return lambda f: f"{f['dies']['transitions'][a][b]:,}"
+
+    out = [
+        "| | " + " | ".join(names) + " |",
+        "|---|" + "---:|" * len(names),
+        row("Test records (PRR)", lambda f: f"{f['records']['total']:,}"),
+        row("Dies with coordinates", lambda f: f"{f['dies']['total']:,}"),
+        row("Records without coordinates", lambda f: f"{f['records']['without_coordinates']:,}"),
+        row("Dies tested more than once", lambda f: f"{f['dies']['retested']:,}"),
+        row("Record pass rate", lambda f: f"{f['yield']['record_pass_rate']:.1%}"),
+        row("First-pass yield", lambda f: f"{f['yield']['first_pass']:.1%}"),
+        row("Last-attempt yield", lambda f: f"{f['yield']['last_attempt']:.1%}"),
+        "",
+        "First attempt to last attempt, in dies:",
+        "",
+        "| | " + " | ".join(names) + " |",
+        "|---|" + "---:|" * len(names),
+        *(
+            row(f"{a.capitalize()} to {b}", moved(a, b))
+            for a in ("pass", "fail", "invalid")
+            for b in ("pass", "fail", "invalid")
+        ),
+        row("Last-attempt passes minus first", lambda f: f"{_net(f):+,}"),
+        "",
+        "First-attempt failures by hard bin, as passed on the last attempt / failed first:",
+        "",
+    ]
+    bins = sorted({b for f in files.values() for b in f["recovery"]["by_first_hard_bin"]}, key=int)
+    out += ["| Hard bin | " + " | ".join(names) + " |", "|---|" + "---:|" * len(names)]
+    for b in bins:
+        rows = [files[n]["recovery"]["by_first_hard_bin"].get(b) for n in names]
+        cells = [f"{r['last_attempt_pass']} / {r['first_fail']}" if r else "none" for r in rows]
+        out.append(f"| {b} | " + " | ".join(cells) + " |")
+    out += [
+        "",
+        "How the file marks its retests:",
+        "",
+        "| | " + " | ".join(names) + " |",
+        "|---|" + "---:|" * len(names),
+        row(
+            "Records with a supersede flag (PART_FLG bit 0 or 1)",
+            lambda f: f"{sum(v for k, v in f['retest_links'].items() if 'flag' in k):,}",
+        ),
+        row(
+            "Unflagged repeats of an X/Y", lambda f: f"{f['retest_links']['inferred_repeat_xy']:,}"
+        ),
+        row("Retest count in the wafer record (WRR)", lambda f: str(f["wrr_retest_count"])),
+        row(
+            "Hard bin summary (HBR) agrees with",
+            lambda f: _basis(f["hard_bin_summary_matches"]),
+        ),
+        "",
+        "Source files:",
+        "",
+        "| File | Bytes | SHA-256 |",
+        "|---|---:|---|",
+        *(f"| [{n}]({f['source']}) | {f['bytes']:,} | `{f['sha256']}` |" for n, f in files.items()),
+    ]
+    return "\n".join(out)
+
+
+def _basis(matches: list[str] | None) -> str:
+    if matches is None:
+        return "no summary in the file"
+    return " and ".join(matches).replace("_", " ") or "neither count"
+
+
+def _net(f: dict) -> int:
+    return f["net_change"]["last_pass_minus_first_pass"]
+
+
 def render(readme: str, block: str, begin: str = BEGIN, end: str = END) -> str:
     pattern = re.compile(re.escape(begin) + ".*?" + re.escape(end), re.S)
     if not pattern.search(readme):
@@ -445,6 +524,7 @@ def main() -> int:
     ap.add_argument("--shift-doc", type=Path, default=Path("docs/shift-analysis.md"))
     ap.add_argument("--dev-doc", type=Path, default=Path("docs/model-selection.md"))
     ap.add_argument("--yield-doc", type=Path, default=Path("docs/yield-loss.md"))
+    ap.add_argument("--retest-doc", type=Path, default=Path("docs/retest-yield.md"))
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
     readme = [(build(args.results), BEGIN, END)]
@@ -457,6 +537,8 @@ def main() -> int:
         targets.append((args.dev_doc, [(build_dev(args.results), BEGIN, END)]))
     if (args.results / "yield_loss.json").exists():
         targets.append((args.yield_doc, [(build_yield_loss(args.results), BEGIN, END)]))
+    if (args.results / "retest.json").exists():
+        targets.append((args.retest_doc, [(build_retest(args.results), BEGIN, END)]))
     stale = 0
     for path, blocks in targets:
         old = new = path.read_text(encoding="utf-8")

@@ -1,10 +1,11 @@
 """Read the STDF V4 records a die-level yield needs: wafer (WIR, WRR), part result (PRR),
 bin summaries (HBR, SBR) and the retest-data flag (RDR). Every other record is skipped.
 
-A record or field cut short, a file that does not start with FAR or end with MRR, a version
-other than 4, a WIR while that head's wafer is still open, or a WRR whose SITE_GRP differs
-from its WIR's raises StdfError: no partial result is returned. One wafer is open per head at a
-time; parallel wafers on one head in different site groups are not supported."""
+A record or field cut short, a file that does not start with its only FAR and end with its
+only MRR, a version other than 4, a WIR while that head's wafer is still open, or a WRR whose
+SITE_GRP differs from its WIR's raises StdfError: no partial result is returned. One wafer is
+open per head at a time; parallel wafers on one head in different site groups are not
+supported."""
 
 from __future__ import annotations
 
@@ -48,6 +49,7 @@ class Wafer:
     abrt_cnt: int | None = None
     good_cnt: int | None = None
     has_wir: bool = True  # False: a WRR with no open WIR on its head
+    has_wrr: bool = False  # False: the file ends with this wafer still open
     wrr_wafer_id: str | None = None
 
 
@@ -150,6 +152,11 @@ def parse(data: bytes) -> Stdf:
         body = data[at + 4 : at + 4 + length]
         if len(body) < length:
             raise StdfError(f"record {typ},{sub} at byte {at} runs past the end of the file")
+        # Two files joined end to end would read as one, with the second one's dies as retests.
+        if kind == MRR:
+            raise StdfError(f"record {typ},{sub} at byte {at} follows the MRR, the last record")
+        if at and (typ, sub) == FAR:
+            raise StdfError(f"second FAR record at byte {at}")
         at += 4 + length
         kind = (typ, sub)
         if kind == PRR:
@@ -202,7 +209,7 @@ def parse(data: bytes) -> Stdf:
                 row = len(out.wafers) - 1
             w = out.wafers[row]
             w.part_cnt, w.rtst_cnt, w.abrt_cnt, w.good_cnt = counts
-            w.wrr_wafer_id = wrr_id or None
+            w.has_wrr, w.wrr_wafer_id = True, wrr_id or None
         elif kind in (HBR, SBR):
             f = _Fields(body, e, "HBR" if kind == HBR else "SBR")
             row = BinCount(f.u1(), f.u1(), f.u2(), f.u4(), f._take("c", b" ").decode("latin-1"))

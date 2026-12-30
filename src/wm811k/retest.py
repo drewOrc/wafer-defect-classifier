@@ -206,6 +206,7 @@ def summarize(stdf: Stdf) -> dict[str, Any]:
                 "wafer_id": w.wafer_id,
                 "head": w.head,
                 "has_wir": w.has_wir,
+                "has_wrr": w.has_wrr,
                 "wrr_wafer_id": w.wrr_wafer_id,
                 "file": {"part_cnt": w.part_cnt, "rtst_cnt": w.rtst_cnt, "good_cnt": w.good_cnt},
                 # counted per WIR: a die tested in two WIRs of one wafer is in both rows

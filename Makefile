@@ -1,4 +1,4 @@
-.PHONY: setup lint format test smoke inputs dev late final-test pickle-globals prepare baselines train train-all spc yield-loss retest shift intervention report
+.PHONY: setup lint format test smoke inputs dev late final-test demo demo-check pickle-globals prepare baselines train train-all spc yield-loss retest shift intervention report
 
 CONFIG ?= configs/baseline.yaml
 SEED ?= 42
@@ -89,6 +89,14 @@ final-test:
 	set -e; for s in $(SEEDS); do \
 		uv run python -m wm811k.dev --config $(CONFIG) --seed $$s --final-test; \
 	done
+
+# demo/examples.js from the final model, seed 42; retrains it first (hours) if data/checkpoints/ has none
+demo:
+	uv run python -m wm811k.demo --config $(CONFIG)
+
+# the committed demo examples against the dataset and the checkpoint
+demo-check:
+	uv run python -m wm811k.demo --config $(CONFIG) --check
 
 smoke:
 	scripts/wheel_smoke.sh

@@ -45,7 +45,7 @@ class Writer:
         return self.rec(1, sub, struct.pack(self.e + "BBHIc", head, site, number, count, pf))
 
     def done(self) -> bytes:
-        return bytes(self.rec(1, 20, struct.pack(self.e + "I", 0)).out)  # MRR ends every file
+        return bytes(self.out) + struct.pack(self.e + "HBBI", 4, 1, 20, 0)  # MRR ends every file
 
 
 def hand_example(order: str = "<") -> bytes:
@@ -256,6 +256,8 @@ def test_an_empty_file_has_no_rates_rather_than_a_division_by_zero():
         (b"\x02\x00\x00\x0a\x01\x04", "CPU_TYPE"),
         (Writer().rec(5, 20, struct.pack("<BBBH", 1, 1, 0, 3)).done(), "PRR record too short"),
         (Writer().rec(2, 10, b"\x01\xff\x00\x00\x00\x00\x05ab").done(), "past the record"),
+        (hand_example() + hand_example(), "record 0,10 at byte .* follows the MRR"),
+        (hand_example()[:-8] + hand_example(), "second FAR"),  # the first one lost its MRR
         (Writer().wir("W1").prr(0, 0).wir("W2").wrr().done(), "before the WRR"),
         (Writer().wir("W1", grp=1).prr(0, 0).wrr(part=1, grp=2).done(), "SITE_GRP 2, its WIR 1"),
     ],
@@ -263,6 +265,13 @@ def test_an_empty_file_has_no_rates_rather_than_a_division_by_zero():
 def test_a_damaged_file_raises_instead_of_giving_a_partial_answer(data, message):
     with pytest.raises(StdfError, match=message):
         parse(data)
+
+
+def test_a_wafer_left_open_at_the_end_is_reported():
+    w = Writer().wir("W1").prr(0, 0).wrr().wir("W2").prr(0, 0)
+    s = summarize(parse(w.done()))
+    assert [x["has_wrr"] for x in s["wafers"]] == [True, False]
+    assert s["dies"]["total"] == 2  # its dies still count
 
 
 def test_a_wrr_with_the_same_site_group_closes_its_wafer():
